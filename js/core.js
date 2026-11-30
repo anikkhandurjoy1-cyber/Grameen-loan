@@ -31,7 +31,7 @@ const LiveRev = {
   },
 };
 // যেকোনো লেখার পর (batch/set/update) স্ন্যাপশট ও ড্যাশবোর্ড ক্যাশ পরিষ্কার — দ্রুত ক্যাশ কিন্তু সবসময় সঠিক
-try { const _b = db.batch.bind(db); db.batch = () => { const b = _b(); const c = b.commit.bind(b); b.commit = async () => { try { b.set(db.collection('meta').doc('rev'), { n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp(), by: (window.App && App.user && App.user.userId) || '' }, { merge: true }); } catch (e) {} const r = await c(); try { ['snapd_', 'dash_', 'gl_', 'tx_'].forEach(k => Cache.drop(k)); } catch (e) {} return r; }; return b; }; } catch (e) {}
+try { const _b = db.batch.bind(db); db.batch = () => { const b = _b(); const c = b.commit.bind(b); b.commit = async () => { const r = await c(); try { db.collection('meta').doc('rev').set({ n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {}); } catch (e) {} try { ['snapd_', 'dash_', 'gl_', 'tx_'].forEach(k => Cache.drop(k)); } catch (e) {} return r; }; return b; }; } catch (e) {}
 const FV = firebase.firestore.FieldValue;
 const IMGBB_KEY = '3b6c1d56d21a4c3f52beb52c55859a28';
 const LOGIN_DOMAIN = '@gaa-somity.app';
