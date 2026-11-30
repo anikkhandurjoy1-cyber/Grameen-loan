@@ -22,8 +22,10 @@ async function buildMemberCollection(branch, date, memberId, items, src) {
     if (!(num(it.amount) > 0)) continue;
     const a = await Tx.acc(it.accNo);
     if (a.kind === 'loan') {
-      const pen = Math.min(num(a.penDue), num(it.amount));
-      parts.push(await Tx.loanReceive(a, r2(num(it.amount) - pen), { penalty: pen, date, tt: 'EMI_RCV', narration: src }));
+      // eKisti: কালেকশনের টাকা আগে কিস্তিতে যায় (জরিমানা আলাদা — কিস্তি জমা পেজে Penalty ঘরে); বকেয়ার বেশি হলে বাকিটা জরিমানায়
+      const out = r2(num(a.balance)); const inst = Math.min(num(it.amount), out); const pen = Math.min(num(a.penDue), r2(num(it.amount) - inst));
+      if (r2(num(it.amount) - inst - pen) > 0.001) fail('বকেয়ার (' + tk(out) + ') চেয়ে বেশি জমা: ' + a.accNo);
+      parts.push(await Tx.loanReceive(a, inst, { penalty: pen, date, tt: 'EMI_RCV', narration: src }));
     } else parts.push(await Tx.credit(a, it.amount, { tt: a.kind === 'share' ? 'SHARE_RCV' : (REF.DEP[a.type] && REF.DEP[a.type].dtype === 'RD' ? 'DPS_RCV' : 'DEP_RCV'), narration: src }));
   }
   if (!parts.length) return null;
