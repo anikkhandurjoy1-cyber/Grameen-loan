@@ -13,8 +13,25 @@ firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const auth = firebase.auth();
 try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
+// লাইভ আপডেট: অন্য কেউ (অন্য ফোন/কম্পিউটার) কিছু সেভ করলে এই ডিভাইসের ক্যাশ সাথে সাথে মুছে নতুন ডেটা দেখায় — একটি ছোট ডক শোনা (খুব কম রিড)
+const LiveRev = {
+  n: null, started: false,
+  start() {
+    if (LiveRev.started) return; LiveRev.started = true;
+    try {
+      db.collection('meta').doc('rev').onSnapshot(d => {
+        const n = d.exists ? d.data().n : 0;
+        if (LiveRev.n !== null && n !== LiveRev.n && !d.metadata.hasPendingWrites) {
+          try { ['snapd_', 'dash_', 'gl_', 'tx_', 'midx_', 'aidx_'].forEach(k => Cache.drop(k)); } catch (e) {}
+          try { if (location.hash.replace('#', '').split('?')[0] === 'dashboard' && typeof Dash !== 'undefined') Dash.load(null, true); } catch (e) {}
+        }
+        LiveRev.n = n;
+      }, () => {});
+    } catch (e) {}
+  },
+};
 // যেকোনো লেখার পর (batch/set/update) স্ন্যাপশট ও ড্যাশবোর্ড ক্যাশ পরিষ্কার — দ্রুত ক্যাশ কিন্তু সবসময় সঠিক
-try { const _b = db.batch.bind(db); db.batch = () => { const b = _b(); const c = b.commit.bind(b); b.commit = async () => { const r = await c(); try { ['snapd_', 'dash_', 'gl_', 'tx_'].forEach(k => Cache.drop(k)); } catch (e) {} return r; }; return b; }; } catch (e) {}
+try { const _b = db.batch.bind(db); db.batch = () => { const b = _b(); const c = b.commit.bind(b); b.commit = async () => { try { b.set(db.collection('meta').doc('rev'), { n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp(), by: (window.App && App.user && App.user.userId) || '' }, { merge: true }); } catch (e) {} const r = await c(); try { ['snapd_', 'dash_', 'gl_', 'tx_'].forEach(k => Cache.drop(k)); } catch (e) {} return r; }; return b; }; } catch (e) {}
 const FV = firebase.firestore.FieldValue;
 const IMGBB_KEY = '3b6c1d56d21a4c3f52beb52c55859a28';
 const LOGIN_DOMAIN = '@gaa-somity.app';
@@ -658,7 +675,7 @@ async function startApp() {
   if (window.innerWidth >= 768) { sidebarOpen = false; toggleSidebar(); }
   if (App.user.mustChangePass) { App.render('profile'); toast('🔑 নিরাপত্তার জন্য প্রথমে আপনার পাসওয়ার্ড পরিবর্তন করুন', 'info'); return; }
   App.render(location.hash.slice(1) || 'dashboard');
-  setTimeout(prefetchData, 800);
+  setTimeout(prefetchData, 800); setTimeout(() => LiveRev.start(), 1500);
 }
 // লগইনের পর পেছনে প্রয়োজনীয় তালিকা আগেই আনা — পরে পেজ খুললে সাথে সাথে দেখায়
 function prefetchData() {
