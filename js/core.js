@@ -564,6 +564,7 @@ App.render = async function (id, params) {
   if (!pg) { main.innerHTML = '<div class="card">পেজ নেই</div>'; return; }
   if (!App.canSee(pg.id)) { main.innerHTML = '<div class="card"><div class="alert alert-danger">এই পেজ দেখার অনুমতি নেই।</div></div>'; return; }
   App.current = pg.id;
+  try { document.body.dataset.page = pg.id; $$('#bnav a').forEach(a => a.classList.toggle('on', a.dataset.p === pg.id)); } catch (e) {}
   $$('.sub-item.active,.nav-item.active').forEach(e => e.classList.remove('active'));
   const si = $(`.sub-item[data-page="${pg.id}"]`) || $(`.nav-item[data-page="${pg.id}"]`);
   if (si) { si.classList.add('active'); const sm = si.closest('.submenu'); if (sm && !sm.classList.contains('open')) { sm.classList.add('open'); sm.previousElementSibling.classList.add('open'); } }
@@ -620,7 +621,7 @@ async function doLogin() {
   const btn = $('.btn-login'); btn.disabled = true; btn.textContent = 'লগইন হচ্ছে...';
   // পাসওয়ার্ড রিসেট হলে নতুন লগইন ইমেইল loginMap এ থাকে
   if (!u.includes('@')) { try { const m = await db.collection('loginMap').doc(u.toLowerCase()).get(); if (m.exists && m.data().email) email = m.data().email; } catch (e) {} }
-  try { await auth.signInWithEmailAndPassword(email, p); }
+  try { try { const k = document.getElementById('loginKeep'); await auth.setPersistence(k && !k.checked ? firebase.auth.Auth.Persistence.SESSION : firebase.auth.Auth.Persistence.LOCAL); } catch (e) {} await auth.signInWithEmailAndPassword(email, p); }
   catch (e) { err.textContent = 'ইউজার আইডি বা পাসওয়ার্ড ভুল'; err.style.display = 'block'; }
   finally { btn.disabled = false; btn.textContent = 'লগইন করুন →'; }
 }
