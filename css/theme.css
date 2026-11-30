@@ -273,3 +273,10 @@ table tfoot td{background:#E7F0EC;color:var(--pine)}
 }
 @media (max-width:767px){#hdrDate .bd-l{display:none}.hdr-info{overflow:hidden}#hdrDate{overflow:hidden;text-overflow:ellipsis}}
 @media (max-width:360px){#hdrDate{font-size:16px!important}.header .lang-btn{padding:0 26px 0 8px!important}}
+#print-ov .pov-sc{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#e5e7eb}
+#print-ov .pov-in{position:relative;margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15);overflow:hidden}
+#print-ov .pov-in iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;flex:none;background:#fff}
+#print-ov .pov-z{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);min-width:32px;font-weight:700}
+#print-ov .pov-bar{flex:none}
+@media (max-width:767px){#print-ov .pov-bar{font-size:13px;padding:6px 8px}#print-ov .pov-bar .btn{padding:5px 8px;font-size:12.5px}}
+@media (max-width:767px){.main{padding-top:12px!important}.page-title{margin-bottom:10px}}

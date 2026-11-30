@@ -509,19 +509,27 @@ body{font-family:'Hind Siliguri',Arial,sans-serif;color:#000;margin:0;background
   @media print{table.sheet th{font-size:8px!important}table.sheet td{font-size:10px!important;height:34px}}
   @media print{.no-print{display:none!important}#wrap{max-width:100%}th{background:transparent!important;font-size:10px}td{font-size:10px}}`;
 // পেজের ভেতরে ফুল-স্ক্রিন রিপোর্ট ভিউ (পপ-আপ লাগে না)
-function printOverlay(title) {
-  let ov = document.getElementById('print-ov'); if (ov) ov.remove();
+function printOverlay(title, landscape) {
+  let ov = document.getElementById('print-ov'); if (ov) { if (ov._close) ov._close(); else ov.remove(); }
   ov = document.createElement('div'); ov.id = 'print-ov';
-  ov.innerHTML = `<div class="pov-bar"><b>${esc(title)}</b><span><button class="btn btn-sm btn-primary" onclick="document.querySelector('#print-ov iframe').contentWindow.print()">🖨️ Print</button> <button class="btn btn-sm btn-danger" onclick="history.back()">✕ বন্ধ</button></span></div><iframe></iframe>`;
+  ov.innerHTML = `<div class="pov-bar"><b>${esc(title)}</b><span><button class="btn btn-sm pov-z" data-z="-1">－</button><button class="btn btn-sm pov-z" data-z="1">＋</button> <button class="btn btn-sm btn-primary" onclick="document.querySelector('#print-ov iframe').contentWindow.print()">🖨️ Print</button> <button class="btn btn-sm btn-danger" onclick="history.back()">✕ বন্ধ</button></span></div><div class="pov-sc"><div class="pov-in"><iframe></iframe></div></div>`;
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
-  const close = () => { ov.remove(); document.body.style.overflow = ''; window.removeEventListener('popstate', close); };
+  // eKisti এর মত: রিপোর্ট পুরো A4 মাপে তৈরি হয়, মোবাইলে স্ক্রিনে ফিট করে ছোট দেখায় (＋/－ বা পিঞ্চ দিয়ে বড়)
+  const fr = ov.querySelector('iframe'), sc = ov.querySelector('.pov-sc'), inn = ov.querySelector('.pov-in');
+  const W = landscape ? 1120 : 800; let z = 1;
+  fr.style.width = W + 'px';
+  const fit = () => { try { const d = fr.contentDocument; const h = Math.max(d.documentElement.scrollHeight, d.body ? d.body.scrollHeight : 0, 400); const base = Math.min(1, (sc.clientWidth - 4) / W); const s = base * z; fr.style.height = h + 'px'; fr.style.transform = `scale(${s})`; inn.style.width = Math.ceil(W * s) + 'px'; inn.style.height = Math.ceil(h * s) + 'px'; } catch (e) {} };
+  ov.querySelectorAll('.pov-z').forEach(b => b.onclick = () => { z = Math.min(3, Math.max(.5, z + (+b.dataset.z) * .25)); fit(); });
+  const iv = setInterval(fit, 600); window.addEventListener('resize', fit);
+  const close = () => { clearInterval(iv); window.removeEventListener('resize', fit); ov.remove(); document.body.style.overflow = ''; window.removeEventListener('popstate', close); };
+  ov._close = close;
   history.pushState({ pov: 1 }, ''); window.addEventListener('popstate', close);
-  const fw = ov.querySelector('iframe').contentWindow; fw.document.open(); return fw;
+  const fw = fr.contentWindow; fw.document.open(); setTimeout(fit, 50); return fw;
 }
 function printHTML(title, body, opts = {}) {
   // মোবাইলে/পপ-আপ ব্লক হলে পেজের ভেতরেই রিপোর্ট দেখাবে (eKisti এর মতো নতুন ট্যাব না লাগে)
   let w = opts.win || (window.innerWidth < 800 ? null : window.open('', '_blank'));
-  if (!w) w = printOverlay(title);
+  if (!w) w = printOverlay(title, opts.landscape);
   const info = opts.info || [];
   if (!opts.info && opts.sub) info.push(['', opts.sub]);
   const sigs = opts.sigs || ['Prepared By', 'Verified By', 'Approved By'];
