@@ -690,7 +690,7 @@ function prefetchData() {
 async function refreshBranchBadge() {
   const b = await Data.branch(App.branch);
   $('#hdrBranch').textContent = b ? `${b.code} - ${b.name}` : 'শাখা নেই';
-  $('#hdrDate').textContent = b ? 'Business Date: ' + fmtD(b.businessDate || today()) : fmtD(today());
+  $('#hdrDate').innerHTML = (b ? '<span class="bd-l">Business Date: </span>' : '') + fmtD(b ? (b.businessDate || today()) : today());
 }
 async function showBranchModal() {
   const allowed = allowedBranches();

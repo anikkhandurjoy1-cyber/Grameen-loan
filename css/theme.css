@@ -271,3 +271,5 @@ table tfoot td{background:#E7F0EC;color:var(--pine)}
   .login-box input[type=text],.login-box input[type=password]{background:#fff;padding:13px 14px;font-size:16px}
   .login-box .btn-login{display:block;width:calc(100% - 32px)!important}
 }
+@media (max-width:767px){#hdrDate .bd-l{display:none}.hdr-info{overflow:hidden}#hdrDate{overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:360px){#hdrDate{font-size:16px!important}.header .lang-btn{padding:0 26px 0 8px!important}}
