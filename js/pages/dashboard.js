@@ -86,7 +86,7 @@ const Dash = {
   },
   async band(f, d) {
     const el = $('#todayBand'); if (!el) return;
-    const n0 = x => Math.round(x).toLocaleString('en-IN');
+    const n0 = x => Math.round(x).toLocaleString('en-US');
     const b = await Data.branch(f.branch); const pct = d.receivable ? d.rcv / d.receivable * 100 : 0;
     el.querySelector('.tb-meta').innerHTML = `<b>${esc(b ? b.code + ' - ' + b.name : f.branch)}</b><br>বিজনেস ডেট <b>${fmtD(f.date)}</b>${isFriday(f.date) ? ' (শুক্রবার — বন্ধ)' : ''}`;
     el.querySelector('.tb-sun').innerHTML = Dash.sun(pct) + `<div class="tb-fig"><b>${n0(d.rcv)}</b><span>আজকের আদায় • আদায়যোগ্য ${n0(d.receivable)}</span></div>`;
@@ -183,7 +183,7 @@ const Dash = {
       const d = await Cache.get(key, () => Dash.compute(f), 10 * 60000);
       Dash.band(f, d).catch(e => console.warn(e));
       const en = await R.empName(); const emps = await Data.employees('');
-      const n0 = x => Math.round(x).toLocaleString('en-IN');
+      const n0 = x => Math.round(x).toLocaleString('en-US');
       const pct = d.receivable ? Math.min(100, r2(d.rcv / d.receivable * 100)) : 0;
       const card = (icon, color, label, val, lc) => `<div class="db-card"><span class="db-ic" style="background:${color}">${icon}</span><div><div class="db-l" style="color:${lc || '#555'}">${label}</div><div class="db-v" style="color:${lc || '#16a085'}">${n0(val)}</div></div></div>`;
       const legend = (rows) => `<div class="db-leg">${rows.map(([c, l, v]) => `<div><span><i style="background:${c}"></i>${l}</span><b>${n0(v)}</b></div>`).join('')}</div>`;
@@ -221,13 +221,13 @@ const Dash = {
   draw(d, C) {
     Dash.charts.forEach(c => { try { c.destroy(); } catch (e) {} }); Dash.charts = [];
     if (!window.ApexCharts) { window.addEventListener('load', () => window.ApexCharts && Dash.draw(d, C), { once: true }); return; }
-    const tot = n => Math.round(n).toLocaleString('en-IN');
+    const tot = n => Math.round(n).toLocaleString('en-US');
     const donut = (id, series, labels, colors, center) => { const c = new ApexCharts($(id), { chart: { type: 'donut', height: 260, fontFamily: 'Hind Siliguri' }, series: series.map(x => Math.max(0, Math.round(x))), labels, colors, legend: { show: false }, dataLabels: { enabled: true, formatter: v => v.toFixed(1) + '%' }, plotOptions: { pie: { donut: { size: '62%', labels: { show: true, total: { show: true, label: center, formatter: () => tot(sum(series)) } } } } } }); c.render(); Dash.charts.push(c); };
     const bars = (id, g, color) => { const c = new ApexCharts($(id), { chart: { type: 'bar', height: 200, toolbar: { show: false }, fontFamily: 'Hind Siliguri' }, series: [{ name: 'টাকা', data: ['gs', 'ss', 'fd', 'rd'].map(k => Math.round(g[k])) }], xaxis: { categories: ['GS', 'SS', 'FDR', 'DPS'] }, colors: [color], plotOptions: { bar: { borderRadius: 4, columnWidth: '45%' } }, dataLabels: { enabled: false } }); c.render(); Dash.charts.push(c); };
     donut('#dbLoan', [d.loan.regular, d.loan.overdue, d.loan.expire, d.loan.advance, d.loan.cc], ['Regular Term Loan', 'Total Loan Overdue', 'Total Expire Amount', 'অগ্রিম আদায়', 'CC'], [C.reg, C.od, C.exp, C.adv, C.cc], 'মোট ঋণের স্থিতি');
     bars('#dbDepRcv', d.depRcvG, '#16a085'); bars('#dbDepPay', d.depPayG, '#e74c3c');
     donut('#dbSav', ['gs', 'ss', 'fd', 'rd'].map(k => d.sav[k]), ['gs', 'ss', 'fd', 'rd'].map(k => DEP_GROUP_NAME[k]), [C.gs, C.ss, C.fd, C.rd], 'মোট সঞ্চয়');
-    const pie = new ApexCharts($('#dbMem'), { chart: { type: 'radialBar', height: 260, fontFamily: 'Hind Siliguri' }, series: [d.members.total ? Math.round(d.members.active / d.members.total * 100) : 0], labels: ['Total Member'], colors: ['#7bd389'], plotOptions: { radialBar: { hollow: { size: '55%' }, dataLabels: { name: { show: true }, value: { formatter: () => d.members.total.toLocaleString('en-IN') } } } } }); pie.render(); Dash.charts.push(pie);
+    const pie = new ApexCharts($('#dbMem'), { chart: { type: 'radialBar', height: 260, fontFamily: 'Hind Siliguri' }, series: [d.members.total ? Math.round(d.members.active / d.members.total * 100) : 0], labels: ['Total Member'], colors: ['#7bd389'], plotOptions: { radialBar: { hollow: { size: '55%' }, dataLabels: { name: { show: true }, value: { formatter: () => d.members.total.toLocaleString('en-US') } } } } }); pie.render(); Dash.charts.push(pie);
     const sam = new ApexCharts($('#dbSam'), { chart: { type: 'radialBar', height: 240, fontFamily: 'Hind Siliguri' }, series: [100], labels: ['Total'], colors: ['#38bdf8'], plotOptions: { radialBar: { hollow: { size: '60%' }, dataLabels: { name: { show: true }, value: { formatter: () => String(d.samities) } } } } }); sam.render(); Dash.charts.push(sam);
   },
 };

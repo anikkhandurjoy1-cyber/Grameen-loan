@@ -85,7 +85,7 @@ async function accRows(accNo, from, upto) {
   ts = hist.concat(ts).sort((x, y) => (x.date + (x.hist ? '0' : '1') + x.vno).localeCompare(y.date + (y.hist ? '0' : '1') + y.vno));
   const after = sum(ts.filter(t => t.date >= from), t => t.delta);
   let bal = r2(num(a.balance) - after);
-  const rows = [{ date: from > '2000-01-01' ? addDays(from, -1) : (a.openDate || from), open: 1, bal }].concat(ts.filter(t => t.date >= from && t.date <= upto).map(t => { bal = r2(bal + num(t.delta)); return { ...t, bal }; }));
+  const rows = [{ date: from > '2000-01-01' ? addDays(from, -1) : (a.openDate ? addDays(a.openDate, -1) : from), open: 1, bal }].concat(ts.filter(t => t.date >= from && t.date <= upto).map(t => { bal = r2(bal + num(t.delta)); return { ...t, bal }; }));
   return { a, isLoan, rows };
 }
 async function accStatementHTML(accNo, from, upto, uni) {
@@ -334,20 +334,31 @@ ReportPage({
 
 // ── লাভ-ক্ষতি (Statement of Income & Expenses) ──
 async function ieVals(bs, date) { return natMap(await GLX.upto(bs, date), ['3', '4']); }
+// একটি সময়ের আয়/ব্যয় (মাইগ্রেশন/ওপেনিং ভাউচার বাদ — ওগুলো আগের সময়ের)
+async function plRange(bs, from, upto) {
+  const v = natMap(await GLX.range(bs, from, upto), ['3', '4']);
+  for (const b of bs) {
+    const mv = (await Data.vouchers(b, from, upto)).filter(x => x.status === 'posted' && /ওপেনিং|Migration/i.test(x.narration || ''));
+    mv.forEach(x => x.lines.forEach(l => { const c = String(l.gl); if (c[0] !== '3' && c[0] !== '4') return; const a = c[0] === '3' ? num(l.cr) - num(l.dr) : num(l.dr) - num(l.cr); if (v[c] !== undefined) v[c] = r2(v[c] - a); }));
+  }
+  return v;
+}
+// eKisti: This Date = সেই দিন, This Month = মাসের শুরু থেকে, Last Month = গত মাস পুরো, Last Year = গত বছর পুরো
+const IE_RANGES = d => { const pm = prevMonthEnd(d), y = Number(d.slice(0, 4)) - 1; return { date: [d, d], month: [d.slice(0, 7) + '-01', d], lmonth: [pm.slice(0, 7) + '-01', pm], lyear: [y + '-01-01', y + '-12-31'] }; };
 ReportPage({
   id: 'rptIncomeExp', title: 'লাভ-ক্ষতি', landscape: true, filters: [F.branch, F.btype, { ...F.date, l: 'Report Date' }],
   run: async f => {
-    const bs = await GLX.branchesFor(f); const ds = [f.date, f.date, prevMonthEnd(f.date), prevYearEnd(f.date)]; const vals = []; for (const d of ds) vals.push(await ieVals(bs, d));
+    const bs = await GLX.branchesFor(f); const R4 = IE_RANGES(f.date); const vals = []; for (const k of ['date', 'month', 'lmonth', 'lyear']) vals.push(await plRange(bs, ...R4[k]));
     const I = await treeMulti(vals, ['3']), E = await treeMulti(vals, ['4']);
     const tI = vals.map(v => sum(Object.entries(v).filter(([c]) => c[0] === '3'), ([, x]) => x)), tE = vals.map(v => sum(Object.entries(v).filter(([c]) => c[0] === '4'), ([, x]) => x));
     const np = tI.map((v, i) => Math.max(0, r2(v - tE[i]))), nl = tI.map((v, i) => Math.max(0, r2(tE[i] - v)));
-    return { title: 'Statement of Income & Expenses', html: sideBySide('INCOME', 'EXPENSES', ['This Date', 'This Month', 'Last Month', 'Last Year'], I, E, [['Net Profit :', np], ['Total :', tI.map((v, i) => v + nl[i])]], [['Net Loss :', nl], ['Total :', tE.map((v, i) => v + np[i])]]) };
+    return { title: 'Statement of Income & Expenses', html: sideBySide('INCOME', 'EXPENSES', ['This Date', 'This Month', 'Last Month', 'Last Year'], I, E, [['Net Profit :', np]], [['Net Loss :', nl]]) };
   },
 });
 ReportPage({
   id: 'rptIncomeExp2', title: 'লাভ-ক্ষতি II', filters: [F.branch, F.btype, { ...F.date, l: 'Report Date' }],
   run: async f => {
-    const bs = await GLX.branchesFor(f); const vals = []; for (const d of [f.date, prevMonthEnd(f.date), prevYearEnd(f.date)]) vals.push(await ieVals(bs, d));
+    const bs = await GLX.branchesFor(f); const R4 = IE_RANGES(f.date); const vals = []; for (const k of ['date', 'lmonth', 'lyear']) vals.push(await plRange(bs, ...R4[k]));
     const net = vals.map(v => r2(sum(Object.entries(v).filter(([c]) => c[0] === '3'), ([, x]) => x) - sum(Object.entries(v).filter(([c]) => c[0] === '4'), ([, x]) => x)));
     return { title: 'Statement of Income & Expenses', html: treeTable(await treeMulti(vals, ['3', '4']), ['This Date', 'Last Month', 'Last Year'], { code: 1, foot: `<tfoot><tr><td colspan="2" class="r"><b>Net Profit/Loss :</b></td>${net.map(v => `<td class="r"><b>${amt(v)}</b></td>`).join('')}</tr></tfoot>` }) };
   },

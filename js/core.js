@@ -42,8 +42,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[,৳\s]/g, '')); return isFinite(n) ? n : 0; };
 const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
-const tk = n => '৳' + r2(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-const amt = n => r2(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const tk = n => '৳' + r2(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const amt = n => r2(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); // eKisti এর মত 1,288,726.43
 const pad = (n, l) => String(n).padStart(l, '0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2);
 const parseD = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };

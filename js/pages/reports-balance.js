@@ -22,7 +22,7 @@ ReportPage({
     if (f.dacc || f.lacc) accs = accs.filter(a => a.accNo === f.dacc || a.accNo === f.lacc);
     const from = f.alld === 'no' ? f.from : '2000-01-01', upto = f.alld === 'no' ? f.upto : '2999-12-31';
     const sam = await Data.samity(m.samity);
-    let html = `<h4 style="margin:4px 0">Member Details</h4>` + UI.info([['Member ID', esc(m.memberId)], ['Member Name', esc(m.name)], ['Father Name', esc(m.father || m.spouse || '')], ['Phone Number', esc(m.mobile || '')], ['Samity Name', esc((m.samity || '').slice(-4) + ' - ' + ((sam || {}).name || ''))], ['Present Address', esc(m.presentAddr || '')], ['Permanent Address', esc(m.permAddr || '')], ['Admission Date', fmtD(m.joinDate)]]);
+    let html = `<h4 style="margin:4px 0">Member Details</h4>` + UI.info([['Member ID', esc(m.memberId)], ['Member Name', esc(m.name)], ['Father Name', esc(m.father || m.spouse || '')], ['Phone Number', esc(m.mobile || '')], ['Samity Name', esc((m.samity || '').slice(-4) + '-' + ((sam || {}).name || ''))], ['Present Address', esc(m.presentAddr || '')], ['Permanent Address', esc(m.permAddr || '')], ['Admission Date', fmtD(m.joinDate)]]);
     html += (await Promise.all(accs.map(a => passbookAccHTML(a.accNo, from, upto)))).join(''); // সমান্তরালে
     return { title: 'Member Passbook', info: [], noSig: true, html };
   },
@@ -65,8 +65,8 @@ async function passbookLoanHTML(a, rows) {
   const pen = r2(sum(recs, x => x.pen));
   const info = [['Loan Amount', amt(a.principal)], ['Profit Rate', n2(a.rate)], ['Total Installment', esc(a.n || sch.length)], ['Installment Frequency', esc(FREQ_EN[a.freq] || a.freq || '')],
     ['Total Paid Amount', amt(paid)], ['Total Due Amount', amt(r2(tr - paid))], ['Opening Date', fmtD(a.openDate)], ['Installment From', fmtD(a.firstDate || (sch[0] || {}).date)],
-    ['Total Repayment Amount', amt(tr)], ['Closing Date', fmtD(a.closeDate)], ['Installment Amount', amt(a.instAmount)], ['Installment Expire Date', fmtD(a.expDate || (sch[sch.length - 1] || {}).date)],
-    ['No of Installment Due', sch.filter(x => x.date <= lim).length], ['No of Installment Payment', ia ? Math.floor(r2(paid / ia) + 1e-9) : 0], ['Loan Serial Number', lsn || 1], ['Loan Purpose', esc(a.purposeName || a.purpose || '')],
+    ['Total Repayment Amount', amt(tr)], ['Closing Date', fmtD(a.closeDate)], ['Installment Amount', amt(a.instAmount)], ['Installment Expire Date', fmtD((sch[sch.length - 1] || {}).date || a.expDate)],
+    ['No of Installment Due', sch.filter(x => x.date <= lim).length], ['No of Installment Payment', ia ? Math.floor(r2(paid / ia) + 1e-9) : 0], ['Loan Serial Number', lsn || 1], ['Loan Purpose', esc(/migration/i.test(a.purposeName || '') ? (a.purpose && !/migration/i.test(a.purpose) ? a.purpose : '') : (a.purposeName || a.purpose || ''))],
     ['Down Payment', amt(a.downPay || 0)], ['Total Waiver', amt(sum(waive, t => -num(t.delta)))], ['Principal Waiver', amt(sum(waive, t => num(t.principal)))], ['Profit Waiver', amt(sum(waive, t => num(t.profit)))],
     ['Total Penalty', amt(pen)], ['Penalty Waiver', amt(0)], ['Penalty Payment', amt(pen)], ['Penalty Due', amt(num(a.penDue))]];
   const th = `<thead><tr><th rowspan="2">ক্রমিক নং</th><th rowspan="2">Date</th><th colspan="2">Installment Due</th><th colspan="7">Receive</th><th rowspan="2">Todays Due</th><th rowspan="2">Loan Balance</th></tr><tr><th>Installment</th><th>Charge</th><th>Total</th><th>Charge</th><th>Due</th><th>Todays</th><th>Advance</th><th>As Of Total</th><th>Posted By</th></tr></thead>`;
@@ -88,8 +88,8 @@ async function passbookAccHTML(accNo, from, upto) {
     ? [['Account Type', esc(typeFull(a.kind, a.type))], ['Open Date', fmtD(a.openDate)], ['Loan Amount', amt(a.principal)], ['Total Repay', amt(a.totalRepay)], ['Account Number', esc(a.accNo)], ['Installment', amt(a.instAmount) + ' × ' + (a.n || '') + ' (' + (FREQ_EN[a.freq] || a.freq || '') + ')'], ['Outstanding', amt(a.balance)], ['Last Transaction Date', last ? fmtD(last.date) : ''], ['Profit Rate', n2(a.rate)], ['Expire Date', fmtD(a.expDate)], ['Closing Date', fmtD(a.closeDate)]]
     : [['Account Type', esc(a.kind === 'share' ? 'Share Account' : typeFull(a.kind, a.type).replace(/^\w+ - /, ''))], ['Open Date', fmtD(a.openDate)], ['Account Balance', amt(a.balance)], ['Last Transaction Date', last ? fmtD(last.date) : ''], ['Account Number', esc(a.accNo)], ['Profit Rate', n2(a.rate)], ['Maturity Date', fmtD(a.maturityDate)], ['Closing Date', fmtD(a.closeDate)]];
   const cols = [SL, { h: 'Date', f: t => fmtD(t.date) }, { h: 'Comments', f: com },
-    { h: isLoan ? 'Installment Amount' : 'Deposit Amount', f: t => t.open ? '0.00' : dep(t) ? amt(Math.abs(t.delta)) : '0.00', r: 1, sum: 1, v: t => dep(t) ? Math.abs(t.delta) : 0 },
-    { h: isLoan ? 'Disburse Amount' : 'Withdraw Amount', f: t => t.open ? '0.00' : !dep(t) ? amt(Math.abs(t.delta)) : '0.00', r: 1, sum: 1, v: t => !t.open && !dep(t) ? Math.abs(t.delta) : 0 },
+    { h: isLoan ? 'Installment Amount' : 'Deposit Amount', f: t => t.open ? '0.00' : dep(t) ? amt(Math.abs(t.delta)) : '0.00', r: 1, v: t => dep(t) ? Math.abs(t.delta) : 0 },
+    { h: isLoan ? 'Disburse Amount' : 'Withdraw Amount', f: t => t.open ? '0.00' : !dep(t) ? amt(Math.abs(t.delta)) : '0.00', r: 1, v: t => !t.open && !dep(t) ? Math.abs(t.delta) : 0 },
     { h: 'Balance', f: t => amt(t.bal), r: 1 }, { h: 'Posted By', f: t => esc(t.byName || '') }];
   return `<div class="pb-acc" style="margin-top:14px">${UI.info(info)}</div>` + UI.table(cols, rows);
 }
