@@ -84,7 +84,7 @@ Object.assign(R, {
         const mid = (v.ref && v.ref.memberId) || ((aidx[(v.ref || {}).accNo] || [])[0]) || ((aidx[l.accNo] || [])[0]) || '';
         const samity = (mem[mid] || [])[1] || ''; const fo = (sm[samity] || {}).foId || '';
         if ((f.samity && samity !== f.samity) || (f.employee && fo !== f.employee) || (f.member && mid !== f.member)) return;
-        out.push({ branch: b, date: v.date, memberId: mid, samity, foId: fo, k, amount: num(l.cr) - num(l.dr), vno: v.vno, byName: v.byName });
+        out.push({ branch: b, date: v.date, memberId: mid, samity, foId: fo, k, amount: num(l.cr) - num(l.dr), vno: v.vno, byName: v.byName, on: v.on || v.createdAt || v.at || null });
       }));
     }
     return out;
@@ -326,8 +326,15 @@ function collDetailsBlock(ts, fees, mem, sm, en, samCode) {
   const sam = sm[samCode] || {};
   const info = `<div class="ig"><p><b>Somity Name : </b>${esc((samCode || '').slice(-4) + '-' + (sam.name || ''))}</p><p><b>Field Officer Name : </b>${esc((en(sam.foId) || '').replace(/^\d+ - /, ''))}</p><p></p>`
     + [['Total Receive', rc], ['Total Payment', py], ['Loan Receive', sum(ts, t => t.kind === 'loan' && t.dc === 'C' ? num(t.amount) : 0)], ['Deposit Receive', sum(ts, t => t.kind !== 'loan' && t.dc === 'C' ? num(t.amount) : 0)], ['Deposit Payment', sum(ts, t => t.kind !== 'loan' && t.dc === 'D' ? num(t.amount) : 0)], ...FEE_SUM_LABELS.map(([k, l]) => [l, fk(k)])].map(([l, v]) => `<p><b>${l} : </b>${amt(v)}</p>`).join('') + '</div>';
-  const rows = ts.slice().sort((a, b) => (a.date + a.memberId).localeCompare(b.date + b.memberId));
-  return info + UI.table([SL, { h: 'Customer Name', f: t => (t.memberId || '') + ' - ' + R.name(mem, t.memberId) }, { h: 'Transaction Type', f: t => ttEn(t) }, { h: 'Date', f: t => fmtD(t.date) }, { h: 'Transaction Details', f: t => esc(t.kind === 'loan' ? (t.dc === 'C' ? 'Loan Installment Receive ' : 'Loan Disbursement ') + (t.memberId || '') + ' ' + (t.accNo || '') : t.dc === 'C' ? 'Deposit Inst Receive ' + (t.memberId || '') : 'Deposit Payment ' + (t.memberId || '') + ' ' + (t.accNo || '')) }, { h: 'Posting Time', f: t => tsStr(t.on) }, { h: 'Receive', f: t => t.dc === 'C' ? amt(num(t.amount) + num(t.penalty)) : '0', r: 1 }, { h: 'Payment', f: t => t.dc === 'D' ? amt(t.amount) : '0', r: 1 }, { h: 'User ID', f: t => esc(t.byName || '') }], rows);
+  // eKisti: ফি-ও আলাদা লাইনে (PBF_FEE / ADF_FEE ...), তারিখ dd-mm-yyyy লেখা অনুযায়ী ও পোস্টিং সময় অনুযায়ী সাজানো
+  const FEE_CODE = { admission: 'ADF', passbook: 'PBF', closing: 'CLF', form: 'LFF', insurance: 'LAF', document: 'DOC', down: 'LDP', penalty: 'LPC' };
+  const ms = t => { const o = t.on; const d = !o ? null : o.toDate ? o.toDate() : o.seconds ? new Date(o.seconds * 1000) : new Date(o); return d && !isNaN(d) ? d.getTime() : 0; };
+  const rows = [...ts.map(t => ({ ...t, _fee: 0 })), ...fees.map(x => ({ ...x, _fee: 1, dc: 'C' }))]
+    .sort((a, b) => fmtD(a.date).localeCompare(fmtD(b.date)) || ms(a) - ms(b) || String(a.memberId).localeCompare(String(b.memberId)));
+  const ek1 = v => num(v).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  const pt = t => { const o = t.on; const d = !o ? null : o.toDate ? o.toDate() : o.seconds ? new Date(o.seconds * 1000) : new Date(o); if (!d || isNaN(d)) return fmtD(t.date); const h = d.getHours(); return fmtD(ymd(d)) + ': ' + pad(h % 12 || 12, 2) + ':' + pad(d.getMinutes(), 2) + ':' + pad(d.getSeconds(), 2) + ' ' + (h < 12 ? 'AM' : 'PM'); };
+  const det = t => t._fee ? 'Passbook fee for Member : ' + (t.memberId || '') : t.kind === 'loan' ? (t.dc === 'C' ? 'Loan Installment Receive ' : 'Loan Disbursement ') + (t.memberId || '') + ' ' + (t.accNo || '') : t.dc === 'C' ? 'Deposit Inst Receive ' + (t.memberId || '') + (t.type && t.type !== 'GS' && t.accNo ? ' ' + t.accNo : '') : 'Deposit Payment ' + (t.memberId || '') + ' ' + (t.accNo || '');
+  return info + UI.table([SL, { h: 'Customer Name', f: t => (t.memberId || '') + ' - ' + R.name(mem, t.memberId) }, { h: 'Transaction Type', f: t => t._fee ? (FEE_CODE[t.k] || 'FEE') + '_FEE Fees Receive' : ttEn(t) }, { h: 'Date', f: t => fmtD(t.date) }, { h: 'Transaction Details', f: t => esc(det(t)) }, { h: 'Posting Time', f: pt }, { h: 'Receive', f: t => t.dc === 'C' ? ek1(num(t.amount) + num(t.penalty)) : '0', r: 1 }, { h: 'Payment', f: t => t.dc === 'D' ? ek1(t.amount) : '0', r: 1 }, { h: 'User ID', f: t => esc(t.byName || '') }], rows);
 }
 const collFilters = (extra = []) => [F.branch, F.samity, F.employee, F.member, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, ...extra, USER_F];
 ReportPage({
