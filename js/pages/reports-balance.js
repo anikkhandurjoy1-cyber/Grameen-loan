@@ -129,13 +129,18 @@ async function loanBalanceRows(f) {
   const open = {}; (await Hist.snapsAt(f.branch, addDays(f.from, -1), f.samity)).forEach(s => open[s.accNo] = s);
   const ts = (await R.txns(f, f.from, f.upto)).filter(t => t.kind === 'loan');
   const rc = {}; ts.forEach(t => { if (t.dc === 'C' && t.tt !== 'EMI_WAIVE') { const x = rc[t.accNo] = rc[t.accNo] || { a: 0, p: 0, pr: 0 }; x.a += num(t.amount); x.p += num(t.principal); x.pr += num(t.profit); } });
-  const split = (s, v) => { const tr = num(s.tr) || 1; const p = r2(v * num(s.pr) / tr); return { t: r2(v), p, pr: r2(v - p) }; };
+  // eKisti এর মত ভাগ: কিস্তি প্রতি আসল = round(কিস্তি × আসল/মোট পরিশোধ), টাকার ভাগ = কিস্তির সংখ্যা × কিস্তি প্রতি আসল
+  const perP = s => r2(num(s.ia) * num(s.pr) / (num(s.tr) || 1));
+  const split = (s, v) => { const ia = num(s.ia); const p = ia ? r2(v / ia * perP(s)) : r2(v * num(s.pr) / (num(s.tr) || 1)); return { t: r2(v), p, pr: r2(v - p) }; };
+  const balSplit = (s, b) => { b = num(b); if (!b) return { t: 0, p: 0, pr: 0 }; const ia = num(s.ia); if (!ia || !num(s.tr)) return split(s, b); const pp = r2((num(s.tr) - b) / ia * perP(s)); const p = r2(num(s.pr) - pp); return { t: r2(b), p, pr: r2(b - p) }; };
   let rows = c.list.filter(s => s.k === 'loan' && (!f.ltype || s.t === f.ltype) && (!num(f.rate) || num(s.rt) === num(f.rate))).map(s => {
     const { st, l } = R.loanSt(s, f.upto); const o = open[s.accNo];
-    const ob = o ? { t: num(o.b), p: r2(num(o.pr) - num(o.pp)), pr: r2(num(o.pf) - num(o.ppr)) } : { t: 0, p: 0, pr: 0 };
+    const ob = o ? balSplit(s, o.b) : { t: 0, p: 0, pr: 0 };
     const due = split(s, sum(Loan.schedule(l).filter(x => x.date >= f.from && x.date <= f.upto), x => x.amount));
     const g = rc[s.accNo] || { a: 0, p: 0, pr: 0 };
-    return { s, st, open: ob, due, paid: { t: r2(g.a), p: r2(g.p), pr: r2(g.pr) }, od: split(s, st.overdue), close: { t: num(s.b), p: st.principalOut, pr: st.profitOut } };
+    const pd = split(s, g.a);
+    // eKisti: Overdue = এই সময়ের আদায়যোগ্য − আদায় (ঋণাত্মক হলে ০)
+    return { s, st, open: ob, due, paid: pd, od: split(s, Math.max(0, r2(due.t - pd.t))), close: balSplit(s, s.b) };
   });
   const flt = { active: x => x.s.st !== 'closed', recv: x => x.s.st !== 'closed' && x.st.asonDue > 0, od: x => x.st.overdue > 0, rcv: x => x.paid.t > 0, exp: x => x.st.expired, closed: x => x.s.st === 'closed', all: () => true }[f.lt || 'active'];
   rows = rows.filter(flt).sort((a, b) => a.s.samity.localeCompare(b.s.samity) || a.s.accNo.localeCompare(b.s.accNo));
