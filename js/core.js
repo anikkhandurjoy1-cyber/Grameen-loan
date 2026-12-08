@@ -503,6 +503,7 @@ body{font-family:'Hind Siliguri',Arial,sans-serif;color:#000;margin:0;background
   tfoot td{font-weight:700}.empty{text-align:center;color:#666}.grp td{background:#fff;font-weight:700}
   .sig{display:flex;justify-content:space-between;margin-top:40px;font-size:13px}.sig div{width:32%}.sig div:nth-child(2){text-align:center}.sig div:nth-child(3){text-align:right}.sig p{margin:4px 0}
   .pf{font-size:10px;color:#555;margin-top:10px}.btnp{display:block;width:100%;background:#337ab7;color:#fff;border:0;padding:10px;font-size:15px;margin-top:14px;cursor:pointer;text-transform:uppercase}
+  .ig5 p,.ig5 p:nth-child(3n),.ig5 p:nth-child(3n+2){width:20%!important;text-align:left!important}
   .sheetp .ig p,.sheetp .ig p:nth-child(3n),.sheetp .ig p:nth-child(3n+2){width:20%;text-align:left;font-size:14px}
   .sheetp .ph h4.ad{font-size:18px;font-weight:500;margin-top:4px}
   table.sheet th{background:transparent;font-size:9px;font-weight:700;padding:5px}table.sheet td{font-size:12px;height:40px;padding:5px}table.sheet td.r,table.sheet .nw{white-space:nowrap}

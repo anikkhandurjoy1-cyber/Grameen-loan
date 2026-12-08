@@ -324,16 +324,17 @@ function collDetailsBlock(ts, fees, mem, sm, en, samCode) {
   const rc = sum(ts, t => t.dc === 'C' ? num(t.amount) + num(t.penalty) : 0) + sum(fees, x => x.amount), py = sum(ts, t => t.dc === 'D' ? num(t.amount) : 0);
   const fk = k => sum(fees.filter(x => x.k === k), x => x.amount) + (k === 'penalty' ? sum(ts, t => num(t.penalty)) : 0);
   const sam = sm[samCode] || {};
-  const info = `<div class="ig"><p><b>Somity Name : </b>${esc((samCode || '').slice(-4) + '-' + (sam.name || ''))}</p><p><b>Field Officer Name : </b>${esc((en(sam.foId) || '').replace(/^\d+ - /, ''))}</p><p></p>`
-    + [['Total Receive', rc], ['Total Payment', py], ['Loan Receive', sum(ts, t => t.kind === 'loan' && t.dc === 'C' ? num(t.amount) : 0)], ['Deposit Receive', sum(ts, t => t.kind !== 'loan' && t.dc === 'C' ? num(t.amount) : 0)], ['Deposit Payment', sum(ts, t => t.kind !== 'loan' && t.dc === 'D' ? num(t.amount) : 0)], ...FEE_SUM_LABELS.map(([k, l]) => [l, fk(k)])].map(([l, v]) => `<p><b>${l} : </b>${amt(v)}</p>`).join('') + '</div>';
+  const cells = [['Somity Name', esc((samCode || '').slice(-4) + '-' + (sam.name || ''))], ['Field Officer Name', esc((en(sam.foId) || '').replace(/^\d+ - /, ''))], ['Total Receive', amt(rc)], ['Total Payment', amt(py)], ['Loan Receive', amt(sum(ts, t => t.kind === 'loan' && t.dc === 'C' ? num(t.amount) : 0))], ['Deposit Receive', amt(sum(ts, t => t.kind !== 'loan' && t.dc === 'C' ? num(t.amount) : 0))], ['Deposit Payment', amt(sum(ts, t => t.kind !== 'loan' && t.dc === 'D' ? num(t.amount) : 0))], ...FEE_SUM_LABELS.map(([k, l]) => [l, amt(fk(k))])];
+  const info = `<div class="ig ig5">${cells.map(([l, v]) => `<p><b>${l} : </b>${v}</p>`).join('')}</div>`;
   // eKisti: ফি-ও আলাদা লাইনে (PBF_FEE / ADF_FEE ...), তারিখ dd-mm-yyyy লেখা অনুযায়ী ও পোস্টিং সময় অনুযায়ী সাজানো
   const FEE_CODE = { admission: 'ADF', passbook: 'PBF', closing: 'CLF', form: 'LFF', insurance: 'LAF', document: 'DOC', down: 'LDP', penalty: 'LPC' };
   const ms = t => { const o = t.on; const d = !o ? null : o.toDate ? o.toDate() : o.seconds ? new Date(o.seconds * 1000) : new Date(o); return d && !isNaN(d) ? d.getTime() : 0; };
   const rows = [...ts.map(t => ({ ...t, _fee: 0 })), ...fees.map(x => ({ ...x, _fee: 1, dc: 'C' }))]
-    .sort((a, b) => fmtD(a.date).localeCompare(fmtD(b.date)) || ms(a) - ms(b) || String(a.memberId).localeCompare(String(b.memberId)));
+    ;
   const ek1 = v => num(v).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
   const pt = t => { const o = t.on; const d = !o ? null : o.toDate ? o.toDate() : o.seconds ? new Date(o.seconds * 1000) : new Date(o); if (!d || isNaN(d)) return fmtD(t.date); const h = d.getHours(); return fmtD(ymd(d)) + ': ' + pad(h % 12 || 12, 2) + ':' + pad(d.getMinutes(), 2) + ':' + pad(d.getSeconds(), 2) + ' ' + (h < 12 ? 'AM' : 'PM'); };
-  const det = t => t._fee ? 'Passbook fee for Member : ' + (t.memberId || '') : t.kind === 'loan' ? (t.dc === 'C' ? 'Loan Installment Receive ' : 'Loan Disbursement ') + (t.memberId || '') + ' ' + (t.accNo || '') : t.dc === 'C' ? 'Deposit Inst Receive ' + (t.memberId || '') + (t.type && t.type !== 'GS' && t.accNo ? ' ' + t.accNo : '') : 'Deposit Payment ' + (t.memberId || '') + ' ' + (t.accNo || '');
+  rows.forEach(t => t._k = fmtD(t.date) + '|' + pt(t)); rows.sort((a, b) => a._k < b._k ? -1 : a._k > b._k ? 1 : 0);
+  const det = t => t._fee ? ({ admission: 'Admission fee for : ', closing: 'Closing fee for : ', form: 'Loan form fee for : ', insurance: 'Loan application fee for : ', document: 'Document fee for : ' }[t.k] || 'Passbook fee for : ') + (t.memberId || '') + ' ' + R.name(mem, t.memberId) : t.kind === 'loan' ? (t.dc === 'C' ? 'Loan Installment Receive ' : 'Loan Disbursement ') + (t.memberId || '') + ' ' + (t.accNo || '') : t.dc === 'C' ? 'Deposit Inst Receive ' + (t.memberId || '') + (t.type && t.type !== 'GS' && t.accNo ? ' ' + t.accNo : '') : 'Payment Deposit ID ' + (t.accNo || '');
   return info + UI.table([SL, { h: 'Customer Name', f: t => (t.memberId || '') + ' - ' + R.name(mem, t.memberId) }, { h: 'Transaction Type', f: t => t._fee ? (FEE_CODE[t.k] || 'FEE') + '_FEE Fees Receive' : ttEn(t) }, { h: 'Date', f: t => fmtD(t.date) }, { h: 'Transaction Details', f: t => esc(det(t)) }, { h: 'Posting Time', f: pt }, { h: 'Receive', f: t => t.dc === 'C' ? ek1(num(t.amount) + num(t.penalty)) : '0', r: 1 }, { h: 'Payment', f: t => t.dc === 'D' ? ek1(t.amount) : '0', r: 1 }, { h: 'User ID', f: t => esc(t.byName || '') }], rows);
 }
 const collFilters = (extra = []) => [F.branch, F.samity, F.employee, F.member, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, ...extra, USER_F];
@@ -351,8 +352,12 @@ ReportPage({
     const fk = k => sum(fees.filter(x => x.k === k), x => x.amount) + (k === 'penalty' ? sum(ts, t => num(t.penalty)) : 0);
     const gt = [['Total Receive', rc], ['Total Payment', py], ['Loan Receive', sum(ts, t => t.kind === 'loan' && t.dc === 'C' ? num(t.amount) : 0)], ['Deposit Receive', sum(ts, t => t.kind !== 'loan' && t.dc === 'C' ? num(t.amount) : 0)], ['Deposit Payment', sum(ts, t => t.kind !== 'loan' && t.dc === 'D' ? num(t.amount) : 0)], ...FEE_SUM_LABELS.map(([k, l]) => [l, fk(k)])];
     // eKisti: শেষে সব সমিতির মোট হিসাব
-    const grand = `<div class="ig" style="margin-top:12px;border-top:2px solid #333;padding-top:6px">${gt.map(([l, v]) => `<p><b>${l} : </b>${amt(v)}</p>`).join('')}</div>`;
-    return { title: 'Collection Details Report', html: keys.map(k => collDetailsBlock(g[k] || [], fg[k] || [], mem, sm, en, k)).join('<br>') + grand };
+    const gc = gt.map(([l, v]) => [l, amt(v)]);
+    const grand = `<hr style="height:2px;border:0;background:gray;margin-top:14px"><div class="ig ig5"><p></p><p></p>${gc.map(([l, v]) => `<p${l === 'Total Receive' ? ' style="color:green"' : l === 'Total Payment' ? ' style="color:red"' : ''}><b>${l} : </b>${v}</p>`).join('')}</div>`;
+    const samTxt = f.samity ? esc(f.samity.slice(-4) + ' ' + ((sm[f.samity] || {}).name || '')) : 'All';
+    const br = await Data.branch(f.branch);
+    const info = [['Reporting Date', fmtD(f.from) + ' to ' + fmtD(f.upto)], ['Branch Name', esc((br || {}).name || '')], ['Branch Address', esc((br || {}).address || '')], ['User Name', f.user ? esc(f.user) : 'All User'], ['Samity Name', samTxt], ['Field Officer', f.employee ? esc((en(f.employee) || '').replace(/^\d+ - /, '')) : 'All Officer']];
+    return { title: 'Collection Details Report', info, html: keys.map(k => collDetailsBlock(g[k] || [], fg[k] || [], mem, sm, en, k)).join('<br>') + grand };
   },
 });
 
