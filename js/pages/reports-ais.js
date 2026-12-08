@@ -256,7 +256,7 @@ async function rpPeriod(bs, from, upto, rtype = 'cash') {
 }
 async function recPayStatement(f, periods, heads) {
   // eKisti: OPENING এ শুধু ক্যাশ/ব্যাংক লেজার, তারপর প্রাপ্তির গাছ; প্রদানের গাছ, তারপর CLOSING; নিচে Total ও Grand Total
-  const bs = await GLX.branchesFor(f); const P = []; for (const [fr, up] of periods) P.push(await rpPeriod(bs, fr, up, f.rtype || 'cash'));
+  const bs = await GLX.branchesFor(f); const P = await Promise.all(periods.map(([fr, up]) => rpPeriod(bs, fr, up, f.rtype || 'cash')));
   const lm = await Data.ledgerMap();
   const cashLeaf = o => Object.keys(o).sort().map(c => ({ code: c, name: (lm[c] || {}).name || c, leaf: true, depth: 1, vals: P.map(p => num((o === P[0].open ? p.open : p.close)[c])) }));
   const openRows = cashLeaf(P[0].open), closeRows = cashLeaf(P[0].close);
@@ -324,7 +324,7 @@ ReportPage({
   id: 'rptBalanceSheet', title: 'ব্যালেন্স সীট', landscape: true, filters: [F.branch, F.btype, { ...F.date, l: 'Report Date' }], buttons: [['🖨️ Print All Branch', 'all']],
   run: async (f, mode) => {
     if (mode === 'all') f.btype = 'all';
-    const bs = await GLX.branchesFor(f); const vals = []; for (const d of BS_DATES(f.date)) vals.push(await bsBal(bs, d));
+    const bs = await GLX.branchesFor(f); const vals = await Promise.all(BS_DATES(f.date).map(d => bsBal(bs, d)));
     const A = await treeMulti(vals, ['1']), Lb = await treeMulti(vals, ['2']);
     const tA = vals.map(v => sum(Object.entries(v).filter(([c]) => c[0] === '1'), ([, x]) => x)), tL = vals.map(v => sum(Object.entries(v).filter(([c]) => c[0] === '2'), ([, x]) => x));
     const cols = ['আজকের তারিখ', 'পূর্বের মাস', 'পূর্বের বছর'];
@@ -336,7 +336,7 @@ ReportPage({
   id: 'rptBalanceSheet2', title: 'ব্যালেন্স সীট II', filters: [F.branch, F.btype, { ...F.date, l: 'Report Date' }], buttons: [['🖨️ Print All Branch', 'all']],
   run: async (f, mode) => {
     if (mode === 'all') f.btype = 'all';
-    const bs = await GLX.branchesFor(f); const vals = []; for (const d of BS_DATES(f.date)) vals.push(await bsBal(bs, d));
+    const bs = await GLX.branchesFor(f); const vals = await Promise.all(BS_DATES(f.date).map(d => bsBal(bs, d)));
     return { title: 'Statement of Financial Position', html: treeTable(await treeMulti(vals, ['1', '2']), ['This Date', 'Last Month', 'Last Year'], { code: 1 }) };
   },
 });
@@ -357,7 +357,7 @@ const IE_RANGES = d => { const pm = prevMonthEnd(d), y = Number(d.slice(0, 4)) -
 ReportPage({
   id: 'rptIncomeExp', title: 'লাভ-ক্ষতি', landscape: true, filters: [F.branch, F.btype, { ...F.date, l: 'Report Date' }],
   run: async f => {
-    const bs = await GLX.branchesFor(f); const R4 = IE_RANGES(f.date); const vals = []; for (const k of ['date', 'month', 'lmonth', 'lyear']) vals.push(await plRange(bs, ...R4[k]));
+    const bs = await GLX.branchesFor(f); const R4 = IE_RANGES(f.date); const vals = await Promise.all(['date', 'month', 'lmonth', 'lyear'].map(k => plRange(bs, ...R4[k])));
     const I = await treeMulti(vals, ['3']), E = await treeMulti(vals, ['4']);
     const tI = vals.map(v => sum(Object.entries(v).filter(([c]) => c[0] === '3'), ([, x]) => x)), tE = vals.map(v => sum(Object.entries(v).filter(([c]) => c[0] === '4'), ([, x]) => x));
     const np = tI.map((v, i) => Math.max(0, r2(v - tE[i]))), nl = tI.map((v, i) => Math.max(0, r2(tE[i] - v)));
@@ -367,7 +367,7 @@ ReportPage({
 ReportPage({
   id: 'rptIncomeExp2', title: 'লাভ-ক্ষতি II', filters: [F.branch, F.btype, { ...F.date, l: 'Report Date' }],
   run: async f => {
-    const bs = await GLX.branchesFor(f); const R4 = IE_RANGES(f.date); const vals = []; for (const k of ['date', 'lmonth', 'lyear']) vals.push(await plRange(bs, ...R4[k]));
+    const bs = await GLX.branchesFor(f); const R4 = IE_RANGES(f.date); const vals = await Promise.all(['date', 'lmonth', 'lyear'].map(k => plRange(bs, ...R4[k])));
     const net = vals.map(v => r2(sum(Object.entries(v).filter(([c]) => c[0] === '3'), ([, x]) => x) - sum(Object.entries(v).filter(([c]) => c[0] === '4'), ([, x]) => x)));
     return { title: 'Statement of Income & Expenses', html: treeTable(await treeMulti(vals, ['3', '4']), ['This Date', 'Last Month', 'Last Year'], { code: 1, foot: `<tfoot><tr><td colspan="2" class="r"><b>Net Profit/Loss :</b></td>${net.map(v => `<td class="r"><b>${amt(v)}</b></td>`).join('')}</tr></tfoot>` }) };
   },

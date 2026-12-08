@@ -342,9 +342,9 @@ const collFilters = (extra = []) => [F.branch, F.samity, F.employee, F.member, {
 ReportPage({
   id: 'rptCollDetails', title: 'কালেকশন বিস্তারিত রিপোর্ট', landscape: true, filters: collFilters([TRF_F]), init: R.userOpts,
   run: async f => {
-    const mem = await Data.memberIdx(f.branch); const sm = await R.sams(f.branch); const en = await R.empName();
-    const ts = (await R.txns(f, f.from, f.upto)).filter(t => !R.isMig(t) && ['depRcv', 'depPay', 'loanRcv'].includes(R.cls(t)) && (f.trf !== 'no' || !R.isTrf(t)));
-    const fees = await R.fees(f, f.from, f.upto);
+    // সমান্তরালে লোড — দ্রুত
+    const [mem, sm, en, ts0, fees] = await Promise.all([Data.memberIdx(f.branch), R.sams(f.branch), R.empName(), R.txns(f, f.from, f.upto), R.fees(f, f.from, f.upto)]);
+    const ts = ts0.filter(t => !R.isMig(t) && ['depRcv', 'depPay', 'loanRcv'].includes(R.cls(t)) && (f.trf !== 'no' || !R.isTrf(t)));
     const g = groupBy(ts, t => t.samity || '—'); const fg = groupBy(fees, x => x.samity || '—');
     const keys = [...new Set([...Object.keys(g), ...Object.keys(fg)])].sort();
     if (!keys.length) return { title: 'Collection Details Report', html: '<div class="mini">কোনো লেনদেন নেই</div>' };
