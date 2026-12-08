@@ -424,21 +424,29 @@ async function dcrRows(f, grp) {
   fees.forEach(x => { const r = row(key(x.samity, x.memberId, x.foId)); r.fee[x.k] = (r.fee[x.k] || 0) + x.amount; });
   return { rows: Object.values(by).map(r => ({ ...r, cashR: r.tot + r.chg + sum(BUCKETS, b => r.rc[b]) + sum(Object.values(r.fee)), cashP: sum(BUCKETS, b => r.py[b]) + r.disb, pct: r.recv ? r2((r.reg) / r.recv * 100) : 0, todayDue: Math.max(0, r2(r.recv - r.reg)) })).sort((a, b) => String(a.k).localeCompare(String(b.k))), rec };
 }
-function dcrCols(lab, firstH, foCol) {
-  const L = 'ঋণ আদায়';
-  return [SL, { h: firstH, f: r => r.k === '—' ? '—' : lab(r.k) }, foCol, { g: 'মোট নগদ', h: 'আদায়', f: r => n2(r.cashR), r: 1, sum: 1, v: r => r.cashR }, { g: 'মোট নগদ', h: 'ফেরত', f: r => n2(r.cashP), r: 1, sum: 1, v: r => r.cashP }, { h: 'Disb', f: r => n2(r.disb), r: 1, sum: 1, v: r => r.disb },
-    { g: L, h: 'Todays Receivable', f: r => n2(r.recv), r: 1, sum: 1, v: r => r.recv }, { g: L, h: 'Todays Total Recover', f: r => n2(r.tot), r: 1, sum: 1, v: r => r.tot }, { g: L, h: 'আজকের আদায়', f: r => n2(r.reg), r: 1, sum: 1, v: r => r.reg }, { g: L, h: 'আদায়ের শতকরা হার', f: r => r.pct.toFixed(2), r: 1 }, { g: L, h: 'আজকের বকেয়া', f: r => n2(r.todayDue), r: 1, sum: 1, v: r => r.todayDue },
-    { g: L, h: 'ডাউন পেমেন্ট', f: () => n2(0), r: 1 }, { g: L, h: 'Due Recover', f: r => n2(r.due + r.exp), r: 1, sum: 1, v: r => r.due + r.exp }, { g: L, h: 'অগ্রীম আদায়', f: r => n2(r.adv), r: 1, sum: 1, v: r => r.adv }, { g: L, h: 'লাভ আদায়', f: r => n2(r.profit), r: 1, sum: 1, v: r => r.profit }, { g: L, h: 'চার্জ', f: r => n2(r.chg), r: 1, sum: 1, v: r => r.chg },
+async function dcrAllSam(f, rows) {
+  if (f.samity) return rows; const sm = await R.sams(f.branch); const have = new Set(rows.map(r => r.k));
+  const z = k => ({ k, cashR: 0, cashP: 0, disb: 0, recv: 0, tot: 0, reg: 0, pct: 0, todayDue: 0, due: 0, exp: 0, adv: 0, profit: 0, chg: 0, rc: R.depBuckets(), py: R.depBuckets(), fee: {} });
+  Object.keys(sm).filter(k => !have.has(k) && (!f.employee || (sm[k] || {}).foId === f.employee) && (sm[k] || {}).status !== 'inactive').forEach(k => rows.push(z(k)));
+  return rows.sort((a, b) => String(a.k).localeCompare(String(b.k)));
+}
+function dcrCols(lab, firstH, foCol, en) {
+  // en = true → eKisti DCR (Samity Wise Collection Summary) এর ইংরেজি হেডার
+  const W = (bn, e) => en ? e : bn;
+  const L = W('ঋণ আদায়', 'Loan Collection'), C = W('মোট নগদ', 'Total Cash'), DR = W('সঞ্চয়', 'Deposit Receive'), DP = W('সঞ্চয়\u200b', 'Deposit Payment'), SH = W('শেয়ার', 'Share'), FE = W('ফি আদায়', 'Fee Collection');
+  return [SL, { h: firstH, f: r => r.k === '—' ? '—' : lab(r.k) }, foCol, { g: C, h: W('আদায়', 'Receive'), f: r => n2(r.cashR), r: 1, sum: 1, v: r => r.cashR }, { g: C, h: W('ফেরত', 'Payment'), f: r => n2(r.cashP), r: 1, sum: 1, v: r => r.cashP }, { h: 'Disb', f: r => n2(r.disb), r: 1, sum: 1, v: r => r.disb },
+    { g: L, h: 'Todays Receivable', f: r => n2(r.recv), r: 1, sum: 1, v: r => r.recv }, { g: L, h: 'Todays Total Recover', f: r => n2(r.tot), r: 1, sum: 1, v: r => r.tot }, { g: L, h: W('আজকের আদায়', 'Todays Recover'), f: r => n2(r.reg), r: 1, sum: 1, v: r => r.reg }, { g: L, h: W('আদায়ের শতকরা হার', 'Recover Pct'), f: r => r.pct.toFixed(2), r: 1 }, { g: L, h: W('আজকের বকেয়া', 'Todays Due'), f: r => n2(r.todayDue), r: 1, sum: 1, v: r => r.todayDue },
+    { g: L, h: W('ডাউন পেমেন্ট', 'Down Payment'), f: () => n2(0), r: 1 }, { g: L, h: 'Due Recover', f: r => n2(r.due + r.exp), r: 1, sum: 1, v: r => r.due + r.exp }, { g: L, h: W('অগ্রীম আদায়', 'Adv Recover'), f: r => n2(r.adv), r: 1, sum: 1, v: r => r.adv }, { g: L, h: W('লাভ আদায়', 'Profit Recover'), f: r => n2(r.profit), r: 1, sum: 1, v: r => r.profit }, { g: L, h: W('চার্জ', 'Charge'), f: r => n2(r.chg), r: 1, sum: 1, v: r => r.chg },
     // eKisti: সঞ্চয় (GS | SS | ডি পি এস) — FDR আলাদা কলাম নেই, DPS এর সাথে যোগ
-    ...[['GS', 'GS'], ['SS', 'SS'], ['DPS', 'ডি পি এস আদায়']].map(([b, h]) => { const v = r => b === 'DPS' ? r.rc.DPS + r.rc.FDR : r.rc[b]; return { g: 'সঞ্চয়', h, f: r => n2(v(r)), r: 1, sum: 1, v }; }),
-    ...[['GS', 'GS'], ['SS', 'SS'], ['DPS', 'ডি পি এস ফেরত']].map(([b, h]) => { const v = r => b === 'DPS' ? r.py.DPS + r.py.FDR : r.py[b]; return { g: 'সঞ্চয়\u200b', h, f: r => n2(v(r)), r: 1, sum: 1, v }; }),
-    { g: 'শেয়ার', h: 'আদায়', f: r => n2(r.rc.Share), r: 1, sum: 1, v: r => r.rc.Share }, { g: 'শেয়ার', h: 'ফেরত', f: r => n2(r.py.Share), r: 1, sum: 1, v: r => r.py.Share },
-    ...[['form', 'ফরম ফি'], ['admission', 'ভর্তি'], ['passbook', 'পাসবুক'], ['insurance', 'বীমা ফি'], ['document', 'ডকুমেন্ট'], ['closing', 'বন্ধ ফি']].map(([k, h]) => ({ g: 'ফি আদায়', h, f: r => n2(r.fee[k]), r: 1, sum: 1, v: r => r.fee[k] || 0 })),
-    { g: 'সাইন', h: 'বি এম', f: () => '' }];
+    ...[['GS', 'GS'], ['SS', 'SS'], ['DPS', W('ডি পি এস আদায়', 'DPS')]].map(([b, h]) => { const v = r => b === 'DPS' ? r.rc.DPS + r.rc.FDR : r.rc[b]; return { g: DR, h, f: r => n2(v(r)), r: 1, sum: 1, v }; }),
+    ...[['GS', 'GS'], ['SS', 'SS'], ['DPS', W('ডি পি এস ফেরত', 'DPS')]].map(([b, h]) => { const v = r => b === 'DPS' ? r.py.DPS + r.py.FDR : r.py[b]; return { g: DP, h, f: r => n2(v(r)), r: 1, sum: 1, v }; }),
+    { g: SH, h: W('আদায়', 'Receive'), f: r => n2(r.rc.Share), r: 1, sum: 1, v: r => r.rc.Share }, { g: SH, h: W('ফেরত', 'Payment'), f: r => n2(r.py.Share), r: 1, sum: 1, v: r => r.py.Share },
+    ...[['form', 'ফরম ফি', 'Form Fee'], ['admission', 'ভর্তি', 'Admission'], ['passbook', 'পাসবুক', 'Passbook'], ['insurance', 'বীমা ফি', 'Ins Fee'], ['document', 'ডকুমেন্ট', 'Document'], ['closing', 'বন্ধ ফি', 'Closing']].map(([k, h, e]) => ({ g: FE, h: W(h, e), f: r => n2(r.fee[k]), r: 1, sum: 1, v: r => r.fee[k] || 0 })),
+    { g: W('সাইন', 'Signature'), h: W('বি এম', 'BM'), f: () => '' }];
 }
 ReportPage({
   id: 'rptDCR', title: '(ডি সি আর) রিপোর্ট', landscape: true, filters: [F.branch, F.btype, F.samity, F.employee, { ...F.from, req: 1 }, { ...F.upto, req: 1 }],
-  run: async f => { const { rows, rec } = await dcrRows(f, 'center'); const lab = await R.glabel('center', [f.branch]); const en = await R.empName(); return { title: 'Samity Wise Collection Summary', html: UI.table(dcrCols(k => lab(k).replace(/^\d{3}(\d{4}) - /, '$1-'), 'সমিতির নাম', { h: 'ফিল্ড অফিসার', f: r => esc((en(rec.fo(r.k)) || '').replace(/^\d+ - /, '')) }), rows) }; },
+  run: async f => { const { rows, rec } = await dcrRows(f, 'center'); const lab = await R.glabel('center', [f.branch]); const en = await R.empName(); return { title: 'Samity Wise Collection Summary', html: UI.table(dcrCols(k => lab(k).replace(/^\d{3}(\d{4}) - /, '$1-'), 'Somity Name', { h: 'Field Officer', f: r => esc((en(rec.fo(r.k)) || '').replace(/^\d+ - /, '')) }, true), await dcrAllSam(f, rows)) }; },
 });
 ReportPage({
   id: 'rptFieldOfficer', title: 'ফিল্ড অফিসার রিপোর্ট', printLabel: 'প্রিন্ট রিপোর্ট', landscape: true, filters: [F.branch, F.btype, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, F.samity, F.employee, { ...R.GROUP, opts: [['employee', 'Employee'], ['center', 'Center'], ['member', 'Member'], ['branch', 'Branch']] }],
