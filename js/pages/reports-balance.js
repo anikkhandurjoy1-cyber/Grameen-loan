@@ -31,32 +31,49 @@ ReportPage({
 // eKisti পাসবুক: একাউন্টের তথ্য ব্লক + ক্রমিক নং | Date | Comments | Deposit Amount | Withdraw Amount | Balance | Posted By
 // eKisti পাসবুক — ঋণ: তথ্য ব্লক + Installment Due / Receive (Total, Charge, Due, Todays, Advance, As Of Total) / Todays Due / Loan Balance
 async function passbookLoanHTML(a, rows) {
-  const sch = Loan.schedule(a); const cumDue = d => sum(sch.filter(x => x.date <= d), x => x.amount);
-  const tr = num(a.totalRepay);
+  // eKisti: কিস্তির তারিখ ধরে লাইন (আজ পর্যন্ত) — আদায় আগে আজকের কিস্তিতে, বাকি থাকলে বকেয়ায়, তারপর অগ্রিম
+  const sch = Loan.schedule(a); const tr = num(a.totalRepay); const ia = num(a.instAmount);
   const isMig = t => /Balance Migration/i.test(t.narration || '') || t.tt === 'OPEN_BAL';
+  const isOpenPaid = t => t.tt === 'OPEN_PAID' || /Opening Paid/i.test(t.narration || '');
   const all = rows.filter(t => !t.open && !(t.delta > 0 && (isMig(t) || /DISB/i.test(t.tt || '') || /Disburs/i.test(t.narration || ''))));
   const rc = all.filter(t => num(t.delta) < 0);
   const waive = rc.filter(t => /WAIV/i.test(t.tt || ''));
-  let paid = 0; const out = [];
-  rc.filter(t => !/WAIV/i.test(t.tt || '')).forEach(t => {
-    const amtv = r2(-num(t.delta)), pen = num(t.penalty);
-    const owe = r2(Math.max(0, cumDue(t.date) - paid)), dueB = r2(Math.max(0, cumDue(addDays(t.date, -1)) - paid));
-    const dR = Math.min(amtv, dueB), tR = Math.min(amtv - dR, Math.max(0, owe - dueB)), adv = r2(amtv - dR - tR);
-    paid = r2(paid + amtv);
-    out.push({ date: t.date, inst: owe, ich: 0, tot: amtv, ch: pen, due: dR, tod: tR, adv, asof: paid, by: t.byName || '', tdue: r2(Math.max(0, cumDue(t.date) - paid)), bal: r2(tr - paid) });
+  const recs = []; let si = 0;
+  rc.filter(t => !/WAIV/i.test(t.tt || '')).sort((x, y) => (x.date || '').localeCompare(y.date || '')).forEach(t => {
+    let v = r2(-num(t.delta));
+    if (isOpenPaid(t)) { // মাইগ্রেশনের আগের আদায় — কিস্তির তারিখ অনুযায়ী ভাগ করে দেখানো
+      while (v > 0.001 && si < sch.length) { const x = Math.min(v, num(sch[si].amount) || v); recs.push({ date: sch[si].date, amt: r2(x), pen: 0, by: t.byName || '' }); v = r2(v - x); si++; }
+      if (v > 0.001) recs.push({ date: t.date, amt: v, pen: 0, by: t.byName || '' });
+    } else recs.push({ date: t.date, amt: v, pen: num(t.penalty), by: t.byName || '' });
   });
-  const st = Loan.status(a, today(), paid);
+  recs.sort((x, y) => (x.date || '').localeCompare(y.date || ''));
+  const lim = today(); let ri = 0, arrears = 0, adv = 0, asof = 0; const out = [];
+  for (let i = 0; i < sch.length; i++) {
+    const sd = sch[i], last = i === sch.length - 1; const mine = [];
+    while (ri < recs.length && (recs[ri].date <= sd.date || last)) mine.push(recs[ri++]);
+    if (sd.date > lim && !mine.length) break;
+    const inst = num(sd.amount), instCol = r2(arrears + inst);
+    const used = Math.min(adv, inst); adv = r2(adv - used); const need = r2(inst - used);
+    const recv = r2(sum(mine, x => x.amt)), ch = r2(sum(mine, x => x.pen));
+    const tod = r2(Math.min(recv, need)); let rem = r2(recv - tod);
+    const dueP = r2(Math.min(rem, arrears)); arrears = r2(arrears - dueP); rem = r2(rem - dueP);
+    adv = r2(adv + rem); arrears = r2(arrears + need - tod); asof = r2(asof + recv);
+    out.push({ date: sd.date, inst: instCol, ich: 0, tot: recv, ch, due: dueP, tod, adv, asof, by: mine.length ? mine[mine.length - 1].by : '', tdue: arrears, bal: r2(tr - asof) });
+  }
+  const paid = r2(sum(recs, x => x.amt));
   const lsn = (await Data.accountsOf(a.branch || App.branch, a.memberId, 'loan')).sort((x, y) => (x.openDate || '').localeCompare(y.openDate || '')).findIndex(x => x.accNo === a.accNo) + 1;
-  const sumP = k => sum(rc, t => num(t[k]));
-  const info = [['Account Type', esc(typeFull(a.kind, a.type).replace(/^\w+ - /, ''))], ['Open Date', fmtD(a.openDate)], ['Loan Amount', amt(a.principal)], ['Account Number', esc(a.accNo)],
-    ['Total Repayment Amount', amt(tr)], ['Closing Date', fmtD(a.closeDate)], ['Installment Amount', amt(a.instAmount)], ['Installment Expire Date', fmtD(a.expDate)],
-    ['No of Installment Due', st.dueCnt], ['No of Installment Payment', st.paidCnt], ['Loan Serial Number', lsn || 1], ['Loan Purpose', esc(a.purpose || '')],
-    ['Down Payment', amt(0)], ['Total Waiver', amt(sum(waive, t => -num(t.delta)))], ['Principal Waiver', amt(sum(waive, t => num(t.principal)))], ['Profit Waiver', amt(sum(waive, t => num(t.profit)))],
-    ['Total Penalty', amt(sumP('penalty'))], ['Penalty Waiver', amt(0)], ['Penalty Payment', amt(sumP('penalty'))], ['Penalty Due', amt(0)]];
+  const pen = r2(sum(recs, x => x.pen));
+  const info = [['Loan Amount', amt(a.principal)], ['Profit Rate', n2(a.rate)], ['Total Installment', esc(a.n || sch.length)], ['Installment Frequency', esc(FREQ_EN[a.freq] || a.freq || '')],
+    ['Total Paid Amount', amt(paid)], ['Total Due Amount', amt(r2(tr - paid))], ['Opening Date', fmtD(a.openDate)], ['Installment From', fmtD(a.firstDate || (sch[0] || {}).date)],
+    ['Total Repayment Amount', amt(tr)], ['Closing Date', fmtD(a.closeDate)], ['Installment Amount', amt(a.instAmount)], ['Installment Expire Date', fmtD(a.expDate || (sch[sch.length - 1] || {}).date)],
+    ['No of Installment Due', sch.filter(x => x.date <= lim).length], ['No of Installment Payment', ia ? Math.floor(r2(paid / ia) + 1e-9) : 0], ['Loan Serial Number', lsn || 1], ['Loan Purpose', esc(a.purposeName || a.purpose || '')],
+    ['Down Payment', amt(a.downPay || 0)], ['Total Waiver', amt(sum(waive, t => -num(t.delta)))], ['Principal Waiver', amt(sum(waive, t => num(t.principal)))], ['Profit Waiver', amt(sum(waive, t => num(t.profit)))],
+    ['Total Penalty', amt(pen)], ['Penalty Waiver', amt(0)], ['Penalty Payment', amt(pen)], ['Penalty Due', amt(num(a.penDue))]];
   const th = `<thead><tr><th rowspan="2">ক্রমিক নং</th><th rowspan="2">Date</th><th colspan="2">Installment Due</th><th colspan="7">Receive</th><th rowspan="2">Todays Due</th><th rowspan="2">Loan Balance</th></tr><tr><th>Installment</th><th>Charge</th><th>Total</th><th>Charge</th><th>Due</th><th>Todays</th><th>Advance</th><th>As Of Total</th><th>Posted By</th></tr></thead>`;
-  const tb = out.map((r, i) => `<tr><td>${i + 1}</td><td>${fmtD(r.date)}</td><td class="r">${amt(r.inst)}</td><td class="r">${amt(r.ich)}</td><td class="r">${amt(r.tot)}</td><td class="r">${amt(r.ch)}</td><td class="r">${amt(r.due)}</td><td class="r">${amt(r.tod)}</td><td class="r">${amt(r.adv)}</td><td class="r">${amt(r.asof)}</td><td>${esc(r.by)}</td><td class="r">${amt(r.tdue)}</td><td class="r">${amt(r.bal)}</td></tr>`).join('');
-  const ft = `<tfoot><tr><td colspan="3"><b>Total :</b></td><td class="r"><b>${amt(0)}</b></td><td class="r"><b>${amt(sum(out, r => r.tot))}</b></td><td class="r"><b>${amt(sum(out, r => r.ch))}</b></td><td class="r"><b>${amt(sum(out, r => r.due))}</b></td><td class="r"><b>${amt(sum(out, r => r.tod))}</b></td><td class="r"><b>${amt(sum(out, r => r.adv))}</b></td><td colspan="4"></td></tr></tfoot>`;
-  return `<div class="pb-acc" style="margin-top:14px">${UI.info(info)}<h4 style="margin:8px 0 4px">Installment Details</h4></div><div class="tbl-wrap"><table>${th}<tbody>${tb}</tbody>${ft}</table></div>`;
+  const tb = out.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="c">${fmtD(r.date)}</td><td class="r">${amt(r.inst)}</td><td class="r">${amt(r.ich)}</td><td class="r">${amt(r.tot)}</td><td class="r">${amt(r.ch)}</td><td class="r">${amt(r.due)}</td><td class="r">${amt(r.tod)}</td><td class="r">${amt(r.adv)}</td><td class="r">${amt(r.asof)}</td><td class="c">${esc(r.by)}</td><td class="r">${amt(r.tdue)}</td><td class="r">${amt(r.bal)}</td></tr>`).join('');
+  const tT = sum(out, r => r.tot), tD = sum(out, r => r.due), tTod = sum(out, r => r.tod);
+  const ft = `<tfoot><tr><td colspan="3"><b>Total :</b></td><td class="r"><b>${amt(0)}</b></td><td class="r"><b>${amt(tT)}</b></td><td class="r"><b>${amt(sum(out, r => r.ch))}</b></td><td class="r"><b>${amt(tD)}</b></td><td class="r"><b>${amt(tTod)}</b></td><td class="r"><b>${amt(r2(tT - tD - tTod))}</b></td></tr></tfoot>`;
+  return `<div class="pb-acc" style="margin-top:14px"><h4 style="margin:8px 0 4px;text-align:center">Loan Details [ Account : ${esc(a.accNo)} ]</h4>${UI.info(info)}<h4 style="margin:8px 0 4px;text-align:center">Installment Details</h4></div><div class="tbl-wrap"><table>${th}<tbody>${tb}</tbody>${ft}</table></div>`;
 }
 async function passbookAccHTML(accNo, from, upto) {
   const { a, isLoan, rows } = await accRows(accNo, from, upto);
