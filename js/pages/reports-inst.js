@@ -102,7 +102,8 @@ Object.assign(R, {
       const due = r2(sum(Loan.schedule(l).filter(x => x.date >= from && x.date <= upto), x => x.amount));
       const g = got[s.accNo] || { a: 0, p: 0, pr: 0, pen: 0, dates: {} };
       const expired = stO.expired || (l.expDate && l.expDate < from);
-      const dueRec = expired ? 0 : Math.min(g.a, stO.asonDue); const regRec = expired ? 0 : Math.min(g.a - dueRec, due);
+      // eKisti: আদায় আগে এই সময়ের কিস্তিতে (Todays Recover), বাকি থাকলে আগের বকেয়ায় (Due Recover), তারপর অগ্রিম
+      const regRec = expired ? 0 : Math.min(g.a, due); const dueRec = expired ? 0 : Math.min(g.a - regRec, stO.asonDue);
       return { s, l, st, open: o ? num(o.b) : 0, receivable: Math.min(due, stO.outstanding || st.outstanding + g.a), got: g, due: r2(dueRec), reg: r2(regRec), adv: expired ? 0 : r2(Math.max(0, g.a - dueRec - regRec)), exp: expired ? r2(g.a) : 0, odOpen: stO.asonDue, expired };
     });
     return { rows, mem: close.mem, sm: close.sm, fo: close.fo };
