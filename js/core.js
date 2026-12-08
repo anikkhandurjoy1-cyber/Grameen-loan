@@ -15,23 +15,33 @@ const auth = firebase.auth();
 try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
 // লাইভ আপডেট: অন্য কেউ (অন্য ফোন/কম্পিউটার) কিছু সেভ করলে এই ডিভাইসের ক্যাশ সাথে সাথে মুছে নতুন ডেটা দেখায় — একটি ছোট ডক শোনা (খুব কম রিড)
 const LiveRev = {
-  n: null, started: false,
+  // meta/rev: যেকোনো লেখায় বাড়ে। সার্ভারের rev না বদলালে ফোন/পিসিতে জমা ডেটাই সঠিক — নেটে যেতে হয় না
+  n: null, ok: false, started: false, _w: [],
+  ready(ms = 1500) { if (LiveRev.ok) return Promise.resolve(true); return new Promise(r => { const t = setTimeout(() => r(false), ms); LiveRev._w.push(() => { clearTimeout(t); r(true); }); }); },
   start() {
     if (LiveRev.started) return; LiveRev.started = true;
     try {
-      db.collection('meta').doc('rev').onSnapshot(d => {
+      db.collection('meta').doc('rev').onSnapshot({ includeMetadataChanges: false }, d => {
+        if (d.metadata.fromCache) return; // লোকাল কপি না — সার্ভারের নিশ্চিত মান লাগবে
         const n = d.exists ? d.data().n : 0;
         if (LiveRev.n !== null && n !== LiveRev.n && !d.metadata.hasPendingWrites) {
-          try { ['snapd_', 'dash_', 'gl_', 'tx_', 'midx_', 'aidx_'].forEach(k => Cache.drop(k)); } catch (e) {}
+          try { ['snapd_', 'dash_', 'gl_', 'tx_', 'midx_', 'aidx_', 'sam_'].forEach(k => Cache.drop(k)); } catch (e) {}
           try { if (location.hash.replace('#', '').split('?')[0] === 'dashboard' && typeof Dash !== 'undefined') Dash.load(null, true); } catch (e) {}
         }
-        LiveRev.n = n;
+        LiveRev.n = n; LiveRev.ok = true; const w = LiveRev._w; LiveRev._w = []; w.forEach(f => f());
       }, () => {});
     } catch (e) {}
   },
 };
 // যেকোনো লেখার পর (batch/set/update) স্ন্যাপশট ও ড্যাশবোর্ড ক্যাশ পরিষ্কার — দ্রুত ক্যাশ কিন্তু সবসময় সঠিক
 try { const _b = db.batch.bind(db); db.batch = () => { const b = _b(); const c = b.commit.bind(b); b.commit = async () => { const r = await c(); try { db.collection('meta').doc('rev').set({ n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {}); } catch (e) {} try { ['snapd_', 'dash_', 'gl_', 'tx_'].forEach(k => Cache.drop(k)); } catch (e) {} return r; }; return b; }; } catch (e) {}
+// সরাসরি set/update/delete/add লেখাতেও rev বাড়ানো — যাতে অন্য পিসি/ফোনের জমা ডেটা পুরনো না থাকে
+try {
+  const bump = () => { try { db.collection('meta').doc('rev').set({ n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {}); } catch (e) {} try { ['snapd_', 'dash_', 'gl_', 'tx_', 'midx_', 'aidx_', 'sam_', 'emp_', 'branches'].forEach(k => Cache.drop(k)); } catch (e) {} };
+  const DR = firebase.firestore.DocumentReference.prototype;
+  ['set', 'update', 'delete'].forEach(m => { const o = DR[m]; DR[m] = function (...a) { const p = o.apply(this, a); if (this.path !== 'meta/rev') p.then(bump, () => {}); return p; }; });
+  const CR = firebase.firestore.CollectionReference.prototype; const oa = CR.add; CR.add = function (...a) { const p = oa.apply(this, a); p.then(bump, () => {}); return p; };
+} catch (e) {}
 const FV = firebase.firestore.FieldValue;
 const IMGBB_KEY = '3b6c1d56d21a4c3f52beb52c55859a28';
 const LOGIN_DOMAIN = '@gaa-somity.app';
@@ -114,24 +124,29 @@ const allowedBranches = () => {
 // ─────────────── ক্যাশ ───────────────
 const Cache = {
   _m: {},
-  // stale-while-revalidate: মেয়াদ শেষ হলেও পুরনো ডেটা সাথে সাথে দেয়, পেছনে নতুন আনে — ট্যাপ করলেই পেজ খোলে
-  // ফোনে সংরক্ষিত ক্যাশ (রিলোডেও থাকে) — Firebase রিড কমাতে। মিনিট হিসেবে মেয়াদ
-  _P: { dash_: 3, ledgers: 30, holidays: 30, purposes: 30, instset: 30, emp_: 30, sam_: 10, midx_: 5, aidx_: 5 },
+  // stale-while-revalidate + কম্পিউটারে/ফোনে জমা (localStorage)। প্রতিটি ডেটার সাথে তখনকার সার্ভার rev রাখা হয় —
+  // rev না বদলালে জমা ডেটাই সাথে সাথে দেখায় (ট্যাপ করলেই), নেটে যাওয়ার দরকার নেই
+  _P: { dash_: 600, ledgers: 1440, holidays: 1440, purposes: 1440, instset: 1440, emp_: 1440, sam_: 1440, midx_: 1440, aidx_: 1440, snapd_: 1440, tx_d_: 1440, branches: 1440 },
   _pt(key) { for (const k in this._P) if (key === k || (k.endsWith('_') && key.startsWith(k))) return this._P[k] * 60000; return 0; },
+  _fresh(e, ttl) { return e && (Date.now() - e.t < ttl || (e.r != null && LiveRev.ok && e.r === LiveRev.n)); },
   async get(key, loader, ttl = 5 * 60000, strict) {
     let e = this._m[key];
     const pt = this._pt(key);
-    if (!e && pt) { try { const j = JSON.parse(localStorage.getItem('gc:' + key) || 'null'); if (j && Date.now() - j.t < pt) { e = this._m[key] = { t: j.t, p: Promise.resolve(j.v), ok: true }; } } catch (er) {} }
-    if (pt) { const ld = loader; loader = async () => { const v = await ld(); try { localStorage.setItem('gc:' + key, JSON.stringify({ t: Date.now(), v })); } catch (er) {} return v; }; }
-    if (e && Date.now() - e.t < ttl) return e.p;
+    if (!e && pt) { try { const j = JSON.parse(localStorage.getItem('gc:' + key) || 'null'); if (j && Date.now() - j.t < pt) { e = this._m[key] = { t: j.t, r: j.r, p: Promise.resolve(j.v), ok: true }; } } catch (er) {} }
+    const ld0 = loader;
+    loader = async () => { const r0 = LiveRev.ok ? LiveRev.n : null; const v = await ld0(); if (pt) { try { localStorage.setItem('gc:' + key, JSON.stringify({ t: Date.now(), r: r0, v })); } catch (er) {} } return { v, r: r0 }; };
+    if (this._fresh(e, ttl)) return e.p;
+    // জমা কপি আছে কিন্তু rev এখনো জানা নেই → rev আসা পর্যন্ত একটু অপেক্ষা (এক রিডে সব ডেটা যাচাই)
+    if (e && e.ok && e.r != null && !LiveRev.ok) { await LiveRev.ready(1500); if (this._fresh(e, ttl)) return e.p; }
     if (e && e.ok && !e.busy && !strict) {
       e.busy = true;
-      loader().then(v => { this._m[key] = { t: Date.now(), p: Promise.resolve(v), ok: true }; }).catch(() => { e.busy = false; });
+      loader().then(({ v, r }) => { this._m[key] = { t: Date.now(), r, p: Promise.resolve(v), ok: true }; }).catch(() => { e.busy = false; });
       return e.p;
     }
-    const p = loader().catch(err => { delete this._m[key]; throw err; });
+    const lp = loader();
+    const p = lp.then(x => x.v).catch(err => { delete this._m[key]; throw err; });
     const ent = { t: Date.now(), p }; this._m[key] = ent;
-    p.then(() => { ent.ok = true; }, () => {});
+    lp.then(x => { ent.ok = true; ent.r = x.r; }, () => {});
     return p;
   },
   drop(prefix) { Object.keys(this._m).forEach(k => { if (!prefix || k.startsWith(prefix)) delete this._m[k]; }); try { Object.keys(localStorage).forEach(k => { if (k.startsWith('gc:' + (prefix || ''))) localStorage.removeItem(k); }); } catch (e) {} },
@@ -688,7 +703,7 @@ async function startApp() {
   if (window.innerWidth >= 768) { sidebarOpen = false; toggleSidebar(); }
   if (App.user.mustChangePass) { App.render('profile'); toast('🔑 নিরাপত্তার জন্য প্রথমে আপনার পাসওয়ার্ড পরিবর্তন করুন', 'info'); return; }
   App.render(location.hash.slice(1) || 'dashboard');
-  setTimeout(prefetchData, 800); setTimeout(() => LiveRev.start(), 1500);
+  setTimeout(prefetchData, 800); LiveRev.start();
 }
 // লগইনের পর পেছনে প্রয়োজনীয় তালিকা আগেই আনা — পরে পেজ খুললে সাথে সাথে দেখায়
 function prefetchData() {

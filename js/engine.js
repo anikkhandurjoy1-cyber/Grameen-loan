@@ -47,9 +47,9 @@ const Eng = {
     if (v.pre) await v.pre(batch, vno);           // নতুন ডক তৈরি (আপডেটের আগে)
     if (!pending) Eng._apply(batch, vno, v.branch, v.date, payload, 1);
     if (v.extra) await v.extra(batch, vno);
-    // দ্রুত: সার্ভারের উত্তরের জন্য সর্বোচ্চ ১.৫ সেকেন্ড অপেক্ষা — ডেটা ফোনে সাথে সাথে সেভ হয়, নেট ধীর হলে পেছনে সার্ভারে যায়
+    // দ্রুত: সার্ভারের উত্তরের জন্য সর্বোচ্চ ০.৩৫ সেকেন্ড অপেক্ষা — ডেটা ফোনে সাথে সাথে সেভ হয়, নেট ধীর হলে পেছনে সার্ভারে যায়
     const st = { late: false, err: null }; const cp = batch.commit(); cp.catch(e => { st.err = e; if (st.late) alert('⚠️ লেনদেন সার্ভারে সেভ হয়নি (' + vno + '): ' + (e.message || e)); });
-    await Promise.race([cp, new Promise(r => setTimeout(r, 1500))]).catch(() => {});
+    await Promise.race([cp, new Promise(r => setTimeout(r, 350))]).catch(() => {});
     if (st.err) throw st.err; st.late = true; Eng.fresh();
     return vno;
   },
