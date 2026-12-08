@@ -499,6 +499,6 @@ ReportPage({
     const rows = Object.values(by).map(r => ({ ...r, rcT: sum(BUCKETS, b => r.rc[b]), pyT: sum(BUCKETS, b => r.py[b]) })).map(r => ({ ...r, totR: r.rcT + r.fee + r.lr, totP: r.pyT + r.lp })).sort((a, b) => a.d.localeCompare(b.d));
     return { title: 'Date Wise Collection Topsheet', html: UI.table([SL, { h: 'Transaction Date', f: r => fmtD(r.d) }, { g: 'Total', h: 'Receive', f: r => n2(r.totR), r: 1, sum: 1, v: r => r.totR }, { g: 'Total', h: 'Payment', f: r => n2(r.totP), r: 1, sum: 1, v: r => r.totP },
       ...depCols('rc', ['Deposit', 'Receive']), ...depCols('py', ['Deposit', 'Payment']), { h: 'Fees Receive', f: r => n2(r.fee), r: 1, sum: 1, v: r => r.fee },
-      { g: ['Loan', 'Receive'], h: 'Term', f: r => n2(r.lr), r: 1, sum: 1, v: r => r.lr }, { g: ['Loan', 'Receive'], h: 'Cont.', f: () => n2(0), r: 1 }, { g: ['Loan', 'Payment'], h: 'Term', f: r => n2(r.lp), r: 1, sum: 1, v: r => r.lp }, { g: ['Loan', 'Payment'], h: 'Cont.', f: () => n2(0), r: 1 }, { h: 'Signature', f: () => '' }], rows) };
+      { g: ['Loan', 'Receive'], h: 'Term', f: r => n2(r.lr), r: 1, sum: 1, v: r => r.lr }, { g: ['Loan', 'Receive'], h: 'Cont.', f: () => n2(0), r: 1, sum: 1, v: () => 0 }, { g: ['Loan', 'Payment'], h: 'Term', f: r => n2(r.lp), r: 1, sum: 1, v: r => r.lp }, { g: ['Loan', 'Payment'], h: 'Cont.', f: () => n2(0), r: 1, sum: 1, v: () => 0 }, { h: 'Signature', f: () => '' }], rows) };
   },
 });

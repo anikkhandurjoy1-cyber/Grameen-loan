@@ -179,8 +179,8 @@ function loanGroupPage(id, title, keyFn, head, ptitle) {
       const { rows, c } = await loanBalanceRows({ ...f, lt: f.lt || 'all' }); const en = await R.empName();
       const g = groupBy(rows, x => keyFn(x, c) || '—');
       const out = Object.keys(g).sort().map(k => { const l = g[k]; const o = { k, cnt: l.filter(x => x.s.st !== 'closed').length, ia: sum(l, x => x.s.ia), pr: sum(l, x => x.s.pr) }; ['open', 'due', 'paid', 'od', 'close'].forEach(key => { o[key] = { t: sum(l, x => x[key].t), p: sum(l, x => x[key].p), pr: sum(l, x => x[key].pr) }; }); return o; });
-      const first = id === 'rptEmpLoanBalance' ? [{ h: 'Employee Name', f: r => r.k === '—' ? '—' : officer(en, r.k) }, { h: 'Count', f: r => r.cnt, r: 1, sum: 1, int: 1, v: r => r.cnt }] : [{ h: 'Samity Details', f: r => esc(r.k.slice(-4) + ' - ' + ((c.sm[r.k] || {}).name || '')) }, { h: 'Total Loan', f: r => r.cnt, r: 1, sum: 1, int: 1, v: r => r.cnt }];
-      return { title: ptitle, html: UI.table([SL, ...first, { h: 'Inst Amount', f: r => n2(r.ia), r: 1, sum: 1, v: r => r.ia }, { h: 'Loan Amount', f: r => n2(r.pr), r: 1, sum: 1, v: r => r.pr }, ...LB5('Installment Due')], out) };
+      const first = id === 'rptEmpLoanBalance' ? [{ h: 'Employee Name', f: r => r.k === '—' ? '—' : officer(en, r.k) }, { h: 'Count', f: r => r.cnt, r: 1 }] : [{ h: 'Samity Details', f: r => esc(r.k.slice(-4) + ' - ' + ((c.sm[r.k] || {}).name || '')) }, { h: 'Total Loan', f: r => r.cnt, r: 1 }];
+      return { title: ptitle, html: UI.table([SL, ...first, { h: 'Inst Amount', f: r => n2(r.ia), r: 1 }, { h: 'Loan Amount', f: r => n2(r.pr), r: 1, sum: 1, v: r => r.pr }, ...LB5('Installment Due')], out) };
     },
   });
 }

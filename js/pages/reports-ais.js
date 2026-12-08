@@ -246,23 +246,32 @@ async function rpPeriod(bs, from, upto, rtype = 'cash') {
   let g = gC;
   if (rtype !== 'cash') { const gA = await rpSum(bs, from, upto, 'gl'); if (rtype === 'nc') { g = {}; Object.entries(gA).forEach(([c, x]) => { const y = gC[c] || {}; const dr = r2(num(x.dr) - num(y.dr)), cr = r2(num(x.cr) - num(y.cr)); if (dr || cr) g[c] = { dr, cr }; }); } else g = gA; }
   const rc = {}, py = {}; Object.entries(g).forEach(([c, x]) => { if (isCashGl(lm, c)) return; if (num(x.cr)) rc[c] = num(x.cr); if (num(x.dr)) py[c] = num(x.dr); });
+  // eKisti এর মত: ঋণের মুনাফা রিসিভেবল (113xxxxx) আলাদা দেখায় না — ঋণ লেজার (112xxxxx) থেকে বাদ দিয়ে শুধু আসল
+  Object.keys({ ...rc, ...py }).filter(c => c.startsWith('113')).forEach(c => { const lc = '112' + c.slice(3); if (py[c]) rc[lc] = r2(num(rc[lc]) - py[c]); if (rc[c]) py[lc] = r2(num(py[lc]) - rc[c]); delete rc[c]; delete py[c]; });
+  [rc, py].forEach(o => Object.keys(o).forEach(c => { if (!r2(o[c])) delete o[c]; }));
   const cashCodes = Object.keys(lm).filter(c => isCashGl(lm, c) && lm[c].leaf);
   const ob = from ? await GLX.before(bs, from) : {}; const cb = await GLX.upto(bs, upto);
   const open = {}, close = {}; if (rtype !== 'nc') cashCodes.forEach(c => { open[c] = GLX.nat(c, ob[c]); close[c] = GLX.nat(c, cb[c]); });
   return { rc, py, open, close };
 }
 async function recPayStatement(f, periods, heads) {
+  // eKisti: OPENING এ শুধু ক্যাশ/ব্যাংক লেজার, তারপর প্রাপ্তির গাছ; প্রদানের গাছ, তারপর CLOSING; নিচে Total ও Grand Total
   const bs = await GLX.branchesFor(f); const P = []; for (const [fr, up] of periods) P.push(await rpPeriod(bs, fr, up, f.rtype || 'cash'));
-  const openRows = await treeMulti(P.map(p => p.open), ['1']), rcRows = await treeMulti(P.map(p => p.rc), ['1', '2', '3', '4']);
-  const pyRows = await treeMulti(P.map(p => p.py), ['1', '2', '3', '4']), closeRows = await treeMulti(P.map(p => p.close), ['1']);
+  const lm = await Data.ledgerMap();
+  const cashLeaf = o => Object.keys(o).sort().map(c => ({ code: c, name: (lm[c] || {}).name || c, leaf: true, depth: 1, vals: P.map(p => num((o === P[0].open ? p.open : p.close)[c])) }));
+  const openRows = cashLeaf(P[0].open), closeRows = cashLeaf(P[0].close);
+  const rcRows = await treeMulti(P.map(p => p.rc), ['1', '2', '3', '4']), pyRows = await treeMulti(P.map(p => p.py), ['1', '2', '3', '4']);
+  const NF = v => r2(v) < 0 ? '-' + amt(-v) : amt(v);
   const hdr = (t) => ({ code: '', name: t, leaf: false, depth: 0, vals: P.map(() => 0), hdr: 1 });
-  const L = [hdr('OPENING'), ...openRows, hdr('RECEIPTS'), ...rcRows], Rr = [hdr('PAYMENTS'), ...pyRows, hdr('CLOSING'), ...closeRows];
-  const cell = r => r ? (r.hdr ? `<td><b><u>${r.name}</u></b></td>${P.map(() => '<td></td>').join('')}` : `<td style="padding-left:${4 + r.depth * 10}px">${r.leaf ? '' : '<b>'}${esc(r.name)} [${r.code}]${r.leaf ? '' : '</b>'}</td>${r.vals.map(v => `<td class="r">${r.leaf ? '' : '<b>'}${GLFMT(v)}${r.leaf ? '' : '</b>'}</td>`).join('')}`) : `<td></td>${P.map(() => '<td></td>').join('')}`;
+  const L = [...(openRows.length ? [hdr('OPENING'), ...openRows] : []), ...rcRows], Rr = [...pyRows, ...(closeRows.length ? [hdr('CLOSING'), ...closeRows] : [])];
+  const cell = r => r ? (r.hdr ? `<td><b>${r.name}</b></td>${P.map(() => '<td></td>').join('')}` : `<td style="padding-left:${4 + r.depth * 10}px">${r.leaf ? '' : '<b>'}${esc(r.name)} [${r.code}]${r.leaf ? '' : '</b>'}</td>${r.vals.map(v => `<td class="r">${r.leaf ? '' : '<b>'}${NF(v)}${r.leaf ? '' : '</b>'}</td>`).join('')}`) : `<td></td>${P.map(() => '<td></td>').join('')}`;
   const n = Math.max(L.length, Rr.length);
-  const tL = P.map(p => sum(Object.values(p.open)) + sum(Object.values(p.rc))), tR = P.map(p => sum(Object.values(p.py)) + sum(Object.values(p.close)));
+  const tRc = P.map(p => sum(Object.values(p.rc))), tPy = P.map(p => sum(Object.values(p.py)));
+  const gL = P.map((p, i) => r2(sum(Object.values(p.open)) + tRc[i])), gR = P.map((p, i) => r2(tPy[i] + sum(Object.values(p.close))));
   let h = `<table><thead><tr><th>${heads[0]}</th>${heads[1].map(c => `<th class="r">${c}</th>`).join('')}<th>${heads[2]}</th>${heads[1].map(c => `<th class="r">${c}</th>`).join('')}</tr></thead><tbody>`;
   for (let i = 0; i < n; i++) h += `<tr>${cell(L[i])}${cell(Rr[i])}</tr>`;
-  h += `</tbody><tfoot><tr><td><b>Total:</b></td>${tL.map(v => `<td class="r"><b>${amt(v)}</b></td>`).join('')}<td><b>Total:</b></td>${tR.map(v => `<td class="r"><b>${amt(v)}</b></td>`).join('')}</tr></tfoot></table>`;
+  const fr = (lab, a, b) => `<tr><td><b>${lab}</b></td>${a.map(v => `<td class="r"><b>${NF(v)}</b></td>`).join('')}<td><b>${lab}</b></td>${b.map(v => `<td class="r"><b>${NF(v)}</b></td>`).join('')}</tr>`;
+  h += `</tbody><tfoot>${fr('Total:', tRc, tPy)}${f.rtype === 'nc' ? '' : fr('Grand Total:', gL, gR)}</tfoot></table>`;
   return h;
 }
 const RTYPE = { k: 'rtype', l: 'Reporting Type', t: 'select', opts: [['cash', 'Cash Only'], ['nc', 'Non Cash Only'], ['both', 'Cash & Non-Cash Both']] };
