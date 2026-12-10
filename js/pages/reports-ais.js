@@ -73,11 +73,12 @@ const EkHist = {
 };
 // একাউন্টের লেনদেন সারি (eKisti পুরোনো + অ্যাপ) — স্টেটমেন্ট ও পাসবুক দুটোতেই
 async function accRows(accNo, from, upto) {
-  const [a, tq] = await Promise.all([Tx.acc(accNo), db.collection('txns').where('accNo', '==', accNo).get()]);
+  const ai = await Data.accIdx(String(accNo).slice(0, 3)).catch(() => ({})); const mid0 = ai && ai[accNo] ? ai[accNo][0] : null;
+  const [a, tq, h0] = await Promise.all([Tx.acc(accNo), db.collection('txns').where('accNo', '==', accNo).get(), mid0 ? EkHist.rows(mid0, accNo) : null]); // সমান্তরালে
   const isLoan = a.kind === 'loan';
   let ts = tq.docs.map(d => d.data()).filter(t => !t.cancelled);
   // eKisti এর পুরোনো লেনদেন (ইমপোর্টের আগের) — একই কলামে
-  const hist = (await EkHist.rows(a.memberId, accNo)).filter(h => !/^Opening Balance/i.test(h.narr) || h.dep || h.wd).map((h, i) => {
+  const hist = (h0 && mid0 === a.memberId ? h0 : await EkHist.rows(a.memberId, accNo)).filter(h => !/^Opening Balance/i.test(h.narr) || h.dep || h.wd).map((h, i) => {
     const amtv = r2(h.dep || h.wd); const delta = isLoan ? r2(h.wd - h.dep) : r2(h.dep - h.wd);
     const isPr = /profit|interest|সার্ভিস|মুনাফা/i.test(h.narr);
     return { date: h.date, vno: 'H' + String(i).padStart(6, '0'), hist: 1, narration: h.narr, delta, amount: amtv, principal: isLoan && h.dep ? (isPr ? 0 : h.dep) : 0, profit: isLoan && h.dep ? (isPr ? h.dep : 0) : 0, penalty: 0 };
