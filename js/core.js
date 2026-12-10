@@ -12,11 +12,14 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const auth = firebase.auth();
+try { db.settings({ cacheSizeBytes: firebase.firestore.CACHE_SIZE_UNLIMITED, merge: true }); } catch (e) {} // পিসিতে জমা ডেটা নিজে থেকে মুছবে না
 try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
 // লাইভ আপডেট: অন্য কেউ (অন্য ফোন/কম্পিউটার) কিছু সেভ করলে এই ডিভাইসের ক্যাশ সাথে সাথে মুছে নতুন ডেটা দেখায় — একটি ছোট ডক শোনা (খুব কম রিড)
 const LiveRev = {
   // meta/rev: যেকোনো লেখায় বাড়ে। সার্ভারের rev না বদলালে ফোন/পিসিতে জমা ডেটাই সঠিক — নেটে যেতে হয় না
-  n: null, ok: false, started: false, _w: [],
+  n: null, d: {}, ok: false, started: false, _w: [],
+  // শাখা+তারিখ ভিত্তিক স্বাক্ষর: এই সময়ের কোনো দিনের হিসাব না বদলালে আগের আনা ভাউচার/লেজার ঠিক আছে
+  sig(branches, from, upto) { const bs = new Set(branches); return Object.keys(LiveRev.d).filter(k => { const i = k.indexOf('_'); const b = k.slice(0, i), dt = k.slice(i + 1); return bs.has(b) && dt >= from && dt <= upto; }).sort().map(k => k + ':' + LiveRev.d[k]).join(',') + '#' + branches.join(','); },
   ready(ms = 1500) { if (LiveRev.ok) return Promise.resolve(true); return new Promise(r => { const t = setTimeout(() => r(false), ms); LiveRev._w.push(() => { clearTimeout(t); r(true); }); }); },
   start() {
     if (LiveRev.started) return; LiveRev.started = true;
@@ -29,13 +32,14 @@ const LiveRev = {
           try { Cache.stale(); } catch (e) {}
           try { if (location.hash.replace('#', '').split('?')[0] === 'dashboard' && typeof Dash !== 'undefined') Dash.load(null, true); } catch (e) {}
         }
+        LiveRev.d = (d.exists && d.data().d) || {};
         LiveRev.n = n; LiveRev.ok = true; const w = LiveRev._w; LiveRev._w = []; w.forEach(f => f());
       }, () => { LiveRev.started = false; setTimeout(() => { if (auth.currentUser) LiveRev.start(); }, 800); }); // লগইনের আগে শুরু হলে — পরে আবার
     } catch (e) {}
   },
 };
 // যেকোনো লেখার পর (batch/set/update) স্ন্যাপশট ও ড্যাশবোর্ড ক্যাশ পরিষ্কার — দ্রুত ক্যাশ কিন্তু সবসময় সঠিক
-try { const _b = db.batch.bind(db); db.batch = () => { const b = _b(); const c = b.commit.bind(b); b.commit = async () => { const r = await c(); try { db.collection('meta').doc('rev').set({ n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {}); } catch (e) {} try { ['snapd_', 'dash_', 'gl_', 'tx_'].forEach(k => Cache.drop(k)); } catch (e) {} return r; }; return b; }; } catch (e) {}
+try { const _b = db.batch.bind(db); db.batch = () => { const b = _b(); const c = b.commit.bind(b); b.commit = async () => { const r = await c(); try { const dd = {}; (b._bd ? [...b._bd] : []).forEach(k => dd[k] = firebase.firestore.FieldValue.increment(1)); db.collection('meta').doc('rev').set({ n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp(), ...(Object.keys(dd).length ? { d: dd } : {}) }, { merge: true }).catch(() => {}); } catch (e) {} try { ['snapd_', 'dash_', 'gl_', 'tx_'].forEach(k => Cache.drop(k)); } catch (e) {} return r; }; return b; }; } catch (e) {}
 // সরাসরি set/update/delete/add লেখাতেও rev বাড়ানো — যাতে অন্য পিসি/ফোনের জমা ডেটা পুরনো না থাকে
 try {
   const bump = () => { try { db.collection('meta').doc('rev').set({ n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {}); } catch (e) {} try { ['snapd_', 'dash_', 'gl_', 'tx_', 'midx_', 'aidx_', 'sam_', 'emp_', 'branches'].forEach(k => Cache.drop(k)); } catch (e) {} };
@@ -151,7 +155,25 @@ const Cache = {
     return p;
   },
   stale(prefix) { Object.keys(this._m).forEach(k => { if (!prefix || k.startsWith(prefix)) { const e = this._m[k]; e.t = 0; e.r = null; } }); },
-  drop(prefix) { Object.keys(this._m).forEach(k => { if (!prefix || k.startsWith(prefix)) delete this._m[k]; }); try { Object.keys(localStorage).forEach(k => { if (k.startsWith('gc:' + (prefix || ''))) localStorage.removeItem(k); }); } catch (e) {} },
+  drop(prefix) { Object.keys(this._m).forEach(k => { if (!prefix || k.startsWith(prefix)) delete this._m[k]; }); try { Object.keys(localStorage).forEach(k => { if (k.startsWith('gc:' + (prefix || ''))) localStorage.removeItem(k); }); } catch (e) {} try { if (typeof DCache !== 'undefined' && (!prefix || 'gl_'.startsWith(prefix) || 'tx_v_'.startsWith(prefix) || prefix.startsWith('gl_') || prefix.startsWith('tx_v_'))) DCache.drop(prefix); } catch (e) {} },
+};
+// দিন-ভিত্তিক ক্যাশ (ভাউচার, লেজার): অন্য কেউ লিখলেও সব মুছে না — শুধু যেই দিনের হিসাব বদলেছে সেই সময়ের ডেটা নতুন আনে
+const DCache = {
+  _m: {},
+  async get(key, sigArgs, loader) {
+    const ok = LiveRev.ok || await LiveRev.ready(1200); const sig = ok ? LiveRev.sig(...sigArgs) : null;
+    const e = this._m[key];
+    if (e && sig && e.sig === sig && Date.now() - e.t < 30 * 60000) return e.p;
+    // আগে এই পিসিতে আনা হয়েছিল আর হিসাব বদলায়নি → Firestore এর লোকাল কপি (প্রায় সাথে সাথে)
+    let src = 'default';
+    try { const j = JSON.parse(localStorage.getItem('vs:' + key) || 'null'); if (j && sig && j.sig === sig && Date.now() - j.t < 30 * 60000) src = 'cache'; } catch (er) {}
+    const run = async s => { const v = await loader(s); return v; };
+    const p = run(src).catch(er => src === 'cache' ? run('default') : Promise.reject(er));
+    const ent = { sig, t: Date.now(), p }; this._m[key] = ent;
+    p.then(() => { if (sig && src !== 'cache') { try { localStorage.setItem('vs:' + key, JSON.stringify({ sig, t: Date.now() })); } catch (er) {} } }, () => { delete this._m[key]; });
+    return p;
+  },
+  drop(prefix) { Object.keys(this._m).forEach(k => { if (!prefix || k.startsWith(prefix)) delete this._m[k]; }); try { Object.keys(localStorage).forEach(k => { if (k.startsWith('vs:' + (prefix || ''))) localStorage.removeItem(k); }); } catch (e) {} },
 };
 const Data = {
   branches: () => Cache.get('branches', async () => (await db.collection('branches').get()).docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.code).localeCompare(String(b.code)))),
@@ -189,7 +211,7 @@ const Data = {
   async member(id) { if (!id) return null; return Data.doc1('members', id); },
   // শাখার সমিতি snapshot (ব্যালেন্স রিপোর্টের জন্য — প্রতি সমিতি ১ রিড)
   // ভাউচার (তারিখ সীমা) — ৬০ সেকেন্ড ক্যাশ, যেকোনো লেখার পর মুছে যায়
-  async vouchers(b, from, upto) { return Cache.get('tx_v_' + b + '|' + from + '|' + upto, async () => (await db.collection('vouchers').where('bd', '>=', b + '_' + from).where('bd', '<=', b + '_' + upto).get()).docs.map(d => d.data()), 3 * 60000, true); },
+  async vouchers(b, from, upto) { return DCache.get('tx_v_' + b + '|' + from + '|' + upto, [[b], from, upto], async src => (await db.collection('vouchers').where('bd', '>=', b + '_' + from).where('bd', '<=', b + '_' + upto).get({ source: src })).docs.map(d => d.data())); },
   // একক ডক ক্যাশ (সদস্য/একাউন্ট/সমিতি) — ৬০ সেকেন্ড
   doc1(coll, id) { return Cache.get('tx_d_' + coll + '/' + id, async () => { const d = await db.collection(coll).doc(String(id)).get(); return d.exists ? { id: d.id, ...d.data() } : null; }, 5 * 60000); }, // নাম/ঠিকানা — পুরনো থাকলেও সাথে সাথে দেখায়, পেছনে নতুন আনে
   async snaps(branch, samity) {

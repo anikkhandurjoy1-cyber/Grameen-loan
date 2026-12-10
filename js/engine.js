@@ -77,6 +77,7 @@ const Eng = {
   },
   // প্রভাব প্রয়োগ (sign = 1 পোস্ট, -1 রিভার্স)
   _apply(batch, vno, branch, date, payload, sign) {
+    try { (batch._bd = batch._bd || new Set()).add(branch + '_' + date); } catch (e) {} // কোন দিনের হিসাব বদলালো — শুধু সেই দিনের ক্যাশ বাতিল
     const inc = n => FV.increment(r2(n) * sign);
     // লেনদেন ডক
     const deltaOf = accNo => { const a = (payload.accOps || []).find(x => x.accNo === accNo); return a && a.inc && a.inc.balance != null ? r2(a.inc.balance) : 0; };
