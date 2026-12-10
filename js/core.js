@@ -19,7 +19,7 @@ const LiveRev = {
   // meta/rev: যেকোনো লেখায় বাড়ে। সার্ভারের rev না বদলালে ফোন/পিসিতে জমা ডেটাই সঠিক — নেটে যেতে হয় না
   n: null, d: {}, ok: false, started: false, _w: [],
   // শাখা+তারিখ ভিত্তিক স্বাক্ষর: এই সময়ের কোনো দিনের হিসাব না বদলালে আগের আনা ভাউচার/লেজার ঠিক আছে
-  sig(branches, from, upto) { const bs = new Set(branches); return Object.keys(LiveRev.d).filter(k => { const i = k.indexOf('_'); const b = k.slice(0, i), dt = k.slice(i + 1); return bs.has(b) && dt >= from && dt <= upto; }).sort().map(k => k + ':' + LiveRev.d[k]).join(',') + '#' + branches.join(','); },
+  sig(branches, from, upto) { const bs = new Set(branches); return Object.keys(LiveRev.d).filter(k => { const i = k.indexOf('_'); const b = k.slice(0, i), dt = k.slice(i + 1); return k === '_x' || (bs.has(b) && dt >= from && dt <= upto); }).sort().map(k => k + ':' + LiveRev.d[k]).join(',') + '#' + branches.join(','); },
   ready(ms = 1500) { if (LiveRev.ok) return Promise.resolve(true); return new Promise(r => { const t = setTimeout(() => r(false), ms); LiveRev._w.push(() => { clearTimeout(t); r(true); }); }); },
   start() {
     if (LiveRev.started) return; LiveRev.started = true;
@@ -39,10 +39,10 @@ const LiveRev = {
   },
 };
 // যেকোনো লেখার পর (batch/set/update) স্ন্যাপশট ও ড্যাশবোর্ড ক্যাশ পরিষ্কার — দ্রুত ক্যাশ কিন্তু সবসময় সঠিক
-try { const _b = db.batch.bind(db); db.batch = () => { const b = _b(); const c = b.commit.bind(b); b.commit = async () => { const r = await c(); try { const dd = {}; (b._bd ? [...b._bd] : []).forEach(k => dd[k] = firebase.firestore.FieldValue.increment(1)); db.collection('meta').doc('rev').set({ n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp(), ...(Object.keys(dd).length ? { d: dd } : {}) }, { merge: true }).catch(() => {}); } catch (e) {} try { ['snapd_', 'dash_', 'gl_', 'tx_'].forEach(k => Cache.drop(k)); } catch (e) {} return r; }; return b; }; } catch (e) {}
+try { const _b = db.batch.bind(db); db.batch = () => { const b = _b(); const c = b.commit.bind(b); b.commit = async () => { const r = await c(); try { const dd = {}; (b._bd ? [...b._bd] : ['_x']).forEach(k => dd[k] = firebase.firestore.FieldValue.increment(1)); db.collection('meta').doc('rev').set({ n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp(), ...(Object.keys(dd).length ? { d: dd } : {}) }, { merge: true }).catch(() => {}); } catch (e) {} try { ['snapd_', 'dash_', 'gl_', 'tx_'].forEach(k => Cache.drop(k)); } catch (e) {} return r; }; return b; }; } catch (e) {}
 // সরাসরি set/update/delete/add লেখাতেও rev বাড়ানো — যাতে অন্য পিসি/ফোনের জমা ডেটা পুরনো না থাকে
 try {
-  const bump = () => { try { db.collection('meta').doc('rev').set({ n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {}); } catch (e) {} try { ['snapd_', 'dash_', 'gl_', 'tx_', 'midx_', 'aidx_', 'sam_', 'emp_', 'branches'].forEach(k => Cache.drop(k)); } catch (e) {} };
+  const bump = () => { try { db.collection('meta').doc('rev').set({ n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp(), d: { _x: firebase.firestore.FieldValue.increment(1) } }, { merge: true }).catch(() => {}); } catch (e) {} try { ['snapd_', 'dash_', 'gl_', 'tx_', 'midx_', 'aidx_', 'sam_', 'emp_', 'branches'].forEach(k => Cache.drop(k)); } catch (e) {} };
   const DR = firebase.firestore.DocumentReference.prototype;
   ['set', 'update', 'delete'].forEach(m => { const o = DR[m]; DR[m] = function (...a) { const p = o.apply(this, a); if (!/^(meta|users|sessions|logs)\//.test(this.path)) p.then(bump, () => {}); return p; }; });
   const CR = firebase.firestore.CollectionReference.prototype; const oa = CR.add; CR.add = function (...a) { const p = oa.apply(this, a); if (!/^(meta|users|sessions|logs)$/.test(this.path)) p.then(bump, () => {}); return p; };
@@ -143,9 +143,8 @@ const Cache = {
     if (this._fresh(e, ttl)) return e.p;
     // জমা কপি আছে কিন্তু rev এখনো জানা নেই → rev আসা পর্যন্ত একটু অপেক্ষা (এক রিডে সব ডেটা যাচাই)
     if (e && e.ok && e.r != null && !LiveRev.ok) { await LiveRev.ready(1500); if (this._fresh(e, ttl)) return e.p; }
-    if (e && e.ok && !e.busy && !strict) {
-      e.busy = true;
-      loader().then(({ v, r }) => { this._m[key] = { t: Date.now(), r, p: Promise.resolve(v), ok: true }; }).catch(() => { e.busy = false; });
+    if (e && e.ok && !strict) { // পুরনো কপি সাথে সাথে, নতুনটা পেছনে (একবারই)
+      if (!e.busy) { e.busy = true; loader().then(({ v, r }) => { this._m[key] = { t: Date.now(), r, p: Promise.resolve(v), ok: true }; }).catch(() => { e.busy = false; }); }
       return e.p;
     }
     const lp = loader();
@@ -155,7 +154,7 @@ const Cache = {
     return p;
   },
   stale(prefix) { Object.keys(this._m).forEach(k => { if (!prefix || k.startsWith(prefix)) { const e = this._m[k]; e.t = 0; e.r = null; } }); },
-  drop(prefix) { Object.keys(this._m).forEach(k => { if (!prefix || k.startsWith(prefix)) delete this._m[k]; }); try { Object.keys(localStorage).forEach(k => { if (k.startsWith('gc:' + (prefix || ''))) localStorage.removeItem(k); }); } catch (e) {} try { if (typeof DCache !== 'undefined' && (!prefix || 'gl_'.startsWith(prefix) || 'tx_v_'.startsWith(prefix) || prefix.startsWith('gl_') || prefix.startsWith('tx_v_'))) DCache.drop(prefix); } catch (e) {} },
+  drop(prefix) { Object.keys(this._m).forEach(k => { if (!prefix || k.startsWith(prefix)) delete this._m[k]; }); try { Object.keys(localStorage).forEach(k => { if (k.startsWith('gc:' + (prefix || ''))) localStorage.removeItem(k); }); } catch (e) {} try { if (typeof DCache !== 'undefined' && (!prefix || 'gl_'.startsWith(prefix) || 'tx_v_'.startsWith(prefix) || 'snapd_'.startsWith(prefix) || prefix.startsWith('gl_') || prefix.startsWith('tx_v_') || prefix.startsWith('snapd_'))) DCache.drop(prefix); } catch (e) {} },
 };
 // দিন-ভিত্তিক ক্যাশ (ভাউচার, লেজার): অন্য কেউ লিখলেও সব মুছে না — শুধু যেই দিনের হিসাব বদলেছে সেই সময়ের ডেটা নতুন আনে
 const DCache = {
@@ -217,7 +216,8 @@ const Data = {
   async snaps(branch, samity) {
     const sams = samity ? [{ code: samity }] : await Data.samities(branch);
     // প্রতি সমিতির স্ন্যাপশট ক্যাশ (২ মিনিট, পেছনে রিফ্রেশ) — বারবার নেটওয়ার্ক না
-    const docs = await Promise.all(sams.map(s => Cache.get('snapd_' + s.code, async () => { const d = await db.collection('snap').doc(s.code).get(); return (d.exists && d.data().a) || {}; }, 5 * 60000, true)));
+    // শাখার কোনো লেনদেন না বদলালে আগের আনা ব্যালেন্সই সঠিক — সাথে সাথে
+    const docs = await Promise.all(sams.map(s => DCache.get('snapd_' + s.code, [[branch], '0000-00-00', '9999-12-31'], async src => { const d = await db.collection('snap').doc(s.code).get({ source: src }); return (d.exists && d.data().a) || {}; })));
     const out = [];
     docs.forEach((a, i) => { a = a || {}; Object.entries(a).forEach(([accNo, v]) => out.push({ accNo, samity: sams[i].code, ...v })); });
     return out;
