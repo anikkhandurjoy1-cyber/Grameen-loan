@@ -74,9 +74,14 @@ const EkHist = {
 // একাউন্টের লেনদেন সারি (eKisti পুরোনো + অ্যাপ) — স্টেটমেন্ট ও পাসবুক দুটোতেই
 async function accRows(accNo, from, upto) {
   const ai = await Data.accIdx(String(accNo).slice(0, 3)).catch(() => ({})); const mid0 = ai && ai[accNo] ? ai[accNo][0] : null;
-  const [a, tq, h0] = await Promise.all([Tx.acc(accNo), db.collection('txns').where('accNo', '==', accNo).get(), mid0 ? EkHist.rows(mid0, accNo) : null]); // সমান্তরালে
+  // শাখার কোনো লেনদেন না বদলালে আগের আনা একাউন্ট ও লেনদেনই সঠিক — সাথে সাথে
+  const brc = String(accNo).slice(0, 3), sg = [[brc], '0000-00-00', '9999-12-31'];
+  const [a, txl, h0] = await Promise.all([
+    DCache.get('tx_v_ac' + accNo, sg, async src => { const d = await db.collection('accounts').doc(accNo).get({ source: src }); if (!d.exists) fail('একাউন্ট পাওয়া যায়নি: ' + accNo); return { id: d.id, ...d.data() }; }),
+    DCache.get('tx_v_at' + accNo, sg, async src => (await db.collection('txns').where('accNo', '==', accNo).get({ source: src })).docs.map(d => d.data())),
+    mid0 ? EkHist.rows(mid0, accNo) : null]); // সমান্তরালে
   const isLoan = a.kind === 'loan';
-  let ts = tq.docs.map(d => d.data()).filter(t => !t.cancelled);
+  let ts = txl.filter(t => !t.cancelled).map(t => ({ ...t }));
   // eKisti এর পুরোনো লেনদেন (ইমপোর্টের আগের) — একই কলামে
   const hist = (h0 && mid0 === a.memberId ? h0 : await EkHist.rows(a.memberId, accNo)).filter(h => !/^Opening Balance/i.test(h.narr) || h.dep || h.wd).map((h, i) => {
     const amtv = r2(h.dep || h.wd); const delta = isLoan ? r2(h.wd - h.dep) : r2(h.dep - h.wd);
