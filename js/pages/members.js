@@ -55,7 +55,7 @@ const Member = {
       busy(true, 'সংরক্ষণ হচ্ছে...');
       try {
         const up = {};
-        for (const k of ['photo', 'signature', 'document', 'nomPhoto', 'nomSignature']) if (f[k]) up[k + 'Url'] = await uploadImage(f[k]);
+        await Promise.all(['photo', 'signature', 'document', 'nomPhoto', 'nomSignature'].filter(k => f[k]).map(async k => { up[k + 'Url'] = await uploadImage(f[k]); })); // একসাথে আপলোড — দ্রুত
         const data = {
           name: f.name, father: f.father, mother: f.mother, spouse: f.spouse, mobile: f.mobile, joinDate: f.joinDate, presentAddr: f.presentAddr, permAddr: f.permAddr,
           country: f.country || '', division: f.division || '', district: f.district || '', upazila: f.upazila || '', union: f.union || '', village: f.village || '',
@@ -231,6 +231,8 @@ const MemberClose = {
       if (own.vnos.length && !isAdmin()) fail('এই সদস্যের লেনদেন আছে — শুধু Super Admin লেনদেন সহ মুছতে পারবেন, অথবা ক্লোজ করুন');
       if (!confirm('সদস্য ' + f.member + ' সম্পূর্ণ মুছে ফেলবেন?' + (own.vnos.length ? `\n${own.cnt} টি লেনদেন (${own.vnos.length} ভাউচার) বাতিল হবে।` : ''))) return;
       for (const vno of own.vnos) await Eng.cancel(vno, 'Member delete: ' + (f.reason || ''));
+      // ভর্তির ভাউচার (লেনদেন ছাড়া — ফি/শেয়ার না দিলে) — সেটাও বাতিল, নইলে তালিকায় থেকে যায়
+      try { const av = await db.collection('vouchers').where('ref.memberId', '==', f.member).get(); for (const d of av.docs) { const v = d.data(); if (v.status !== 'cancelled' && !own.vnos.includes(v.vno)) await Eng.cancel(v.vno, 'Member delete: ' + (f.reason || '')); } } catch (e) { console.warn(e); }
       const accs = (await db.collection('accounts').where('memberId', '==', f.member).get()).docs;
       const b = db.batch();
       accs.forEach(d => { b.delete(d.ref); Idx.delAccount(b, m.branch, d.id); if (d.data().samity) b.update(db.collection('snap').doc(d.data().samity), { ['a.' + d.id]: FV.delete() }); });

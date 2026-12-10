@@ -104,6 +104,15 @@ const fail = m => { throw new UserError(m); };
 
 async function uploadImage(file) {
   if (!file) return '';
+  // ফোনের বড় ছবি ছোট করে (সর্বোচ্চ ১২০০px, JPEG) — আপলোড অনেক দ্রুত, নেট কম লাগে
+  try {
+    if (/^image\//.test(file.type) && file.size > 300 * 1024) {
+      const bmp = await createImageBitmap(file); const sc = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82)); if (b && b.size < file.size) file = new File([b], (file.name || 'img').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+    }
+  } catch (e) {}
   const fd = new FormData(); fd.append('image', file);
   const r = await fetch('https://api.imgbb.com/1/upload?key=' + IMGBB_KEY, { method: 'POST', body: fd });
   const j = await r.json();
