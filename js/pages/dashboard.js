@@ -124,7 +124,7 @@ const Dash = {
     for (const b of bs) {
       const ff = { branch: b, employee: f.employee };
       // সমান্তরালে আনা (দ্রুত)
-      const pTx = R.txns(ff, f.date, f.date), pGd = isBM() ? db.collection('glDaily').doc(b + '_' + f.date).get() : null, pUp = isBM() ? GLX.upto([b], f.date).catch(() => ({})) : null;
+      const pTx = R.txns(ff, f.date, f.date), pGd = isBM() ? DCache.get('gl_d_' + b + '_' + f.date, [[b], f.date, f.date], async src => { const d = await db.collection('glDaily').doc(b + '_' + f.date).get({ source: src }); return (d.exists && d.data().gl) || {}; }) : null, pUp = isBM() ? GLX.upto([b], f.date).catch(() => ({})) : null;
       const c = await R.snaps(ff, f.date);
       d.samities += Object.values(c.sm).filter(s => s.status !== 'closed' && (!f.employee || s.foId === f.employee)).length;
       const memRows = Object.entries(c.mem).filter(([id, r]) => !f.employee || c.fo(r[1]) === f.employee);
@@ -163,7 +163,7 @@ const Dash = {
       });
       // নগদ, আয়, ব্যয়: GL থেকে — শাখার হিসাব, কর্মচারী (ম্যানেজার নয়) দেখতে পারবে না
       if (!isBM()) continue;
-      const gd = await pGd; const g = (gd.exists && gd.data().gl) || {};
+      const g = (await pGd) || {};
       Object.entries(g).forEach(([code, x]) => { const L = lm[code] || {}; if (code.startsWith('111') || (code[0] === '1' && L.cashBank)) { d.cashRcv += num(x.dr); d.cashPay += num(x.cr); } if (code.startsWith('3')) d.income += num(x.cr) - num(x.dr); if (code.startsWith('4')) d.expense += num(x.dr) - num(x.cr); });
       try { const up = await pUp; d.cash += GLX.nat(REF.GL.cash, up[REF.GL.cash]); } catch (e) {}
     }

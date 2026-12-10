@@ -320,7 +320,7 @@ const GLM = {
 // ─── ঐতিহাসিক (as-of) ব্যালেন্স: বর্তমান snapshot − পরবর্তী লেনদেন ───
 const Hist = {
   async txnsAfter(branch, date) {
-    return (await db.collection('txns').where('bd', '>', branch + '_' + date).where('bd', '<=', branch + '_9999').get()).docs.map(d => d.data()).filter(t => !t.cancelled);
+    return (await DCache.get('tx_v_a' + branch + '|' + date, [[branch], addDays(date, 1), '9999-12-31'], async src => (await db.collection('txns').where('bd', '>', branch + '_' + date).where('bd', '<=', branch + '_9999').get({ source: src })).docs.map(d => d.data()))).filter(t => !t.cancelled);
   },
   adjust(s, t) {
     s.b = r2(num(s.b) - num(t.delta));
