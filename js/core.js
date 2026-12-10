@@ -25,7 +25,8 @@ const LiveRev = {
         if (d.metadata.fromCache) return; // লোকাল কপি না — সার্ভারের নিশ্চিত মান লাগবে
         const n = d.exists ? d.data().n : 0;
         if (LiveRev.n !== null && n !== LiveRev.n && !d.metadata.hasPendingWrites) {
-          try { ['snapd_', 'dash_', 'gl_', 'tx_', 'midx_', 'aidx_', 'sam_'].forEach(k => Cache.drop(k)); } catch (e) {}
+          // অন্য পিসি/ফোনে লেখা হয়েছে → সব ডেটা 'পুরনো' চিহ্নিত: তালিকা/নাম সাথে সাথে দেখায় আর পেছনে নতুন আনে; ব্যালেন্স (strict) নতুন করে আনে
+          try { Cache.stale(); } catch (e) {}
           try { if (location.hash.replace('#', '').split('?')[0] === 'dashboard' && typeof Dash !== 'undefined') Dash.load(null, true); } catch (e) {}
         }
         LiveRev.n = n; LiveRev.ok = true; const w = LiveRev._w; LiveRev._w = []; w.forEach(f => f());
@@ -149,6 +150,7 @@ const Cache = {
     lp.then(x => { ent.ok = true; ent.r = x.r; }, () => {});
     return p;
   },
+  stale(prefix) { Object.keys(this._m).forEach(k => { if (!prefix || k.startsWith(prefix)) { const e = this._m[k]; e.t = 0; e.r = null; } }); },
   drop(prefix) { Object.keys(this._m).forEach(k => { if (!prefix || k.startsWith(prefix)) delete this._m[k]; }); try { Object.keys(localStorage).forEach(k => { if (k.startsWith('gc:' + (prefix || ''))) localStorage.removeItem(k); }); } catch (e) {} },
 };
 const Data = {
@@ -189,7 +191,7 @@ const Data = {
   // ভাউচার (তারিখ সীমা) — ৬০ সেকেন্ড ক্যাশ, যেকোনো লেখার পর মুছে যায়
   async vouchers(b, from, upto) { return Cache.get('tx_v_' + b + '|' + from + '|' + upto, async () => (await db.collection('vouchers').where('bd', '>=', b + '_' + from).where('bd', '<=', b + '_' + upto).get()).docs.map(d => d.data()), 3 * 60000, true); },
   // একক ডক ক্যাশ (সদস্য/একাউন্ট/সমিতি) — ৬০ সেকেন্ড
-  doc1(coll, id) { return Cache.get('tx_d_' + coll + '/' + id, async () => { const d = await db.collection(coll).doc(String(id)).get(); return d.exists ? { id: d.id, ...d.data() } : null; }, 5 * 60000, true); },
+  doc1(coll, id) { return Cache.get('tx_d_' + coll + '/' + id, async () => { const d = await db.collection(coll).doc(String(id)).get(); return d.exists ? { id: d.id, ...d.data() } : null; }, 5 * 60000); }, // নাম/ঠিকানা — পুরনো থাকলেও সাথে সাথে দেখায়, পেছনে নতুন আনে
   async snaps(branch, samity) {
     const sams = samity ? [{ code: samity }] : await Data.samities(branch);
     // প্রতি সমিতির স্ন্যাপশট ক্যাশ (২ মিনিট, পেছনে রিফ্রেশ) — বারবার নেটওয়ার্ক না
