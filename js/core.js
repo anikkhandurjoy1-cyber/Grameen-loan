@@ -21,7 +21,7 @@ const LiveRev = {
   start() {
     if (LiveRev.started) return; LiveRev.started = true;
     try {
-      db.collection('meta').doc('rev').onSnapshot({ includeMetadataChanges: false }, d => {
+      db.collection('meta').doc('rev').onSnapshot({ includeMetadataChanges: true }, d => {
         if (d.metadata.fromCache) return; // লোকাল কপি না — সার্ভারের নিশ্চিত মান লাগবে
         const n = d.exists ? d.data().n : 0;
         if (LiveRev.n !== null && n !== LiveRev.n && !d.metadata.hasPendingWrites) {
