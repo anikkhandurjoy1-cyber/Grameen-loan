@@ -210,6 +210,9 @@ const Data = {
   },
   async account(accNo) { const d = await db.collection('accounts').doc(accNo).get(); return d.exists ? { id: d.id, ...d.data() } : null; },
   async member(id) { if (!id) return null; return Data.doc1('members', id); },
+  // লেনদেন/একাউন্ট খোলার সময় — সার্ভার থেকে তাজা (অন্য পিসিতে অনুমোদন/ক্লোজ হলে পুরনো কপি নয়)
+  async memberFresh(id) { if (!id) return null; const d = await db.collection('members').doc(String(id)).get({ source: 'server' }).catch(() => db.collection('members').doc(String(id)).get()); const v = d.exists ? { id: d.id, ...d.data() } : null; Cache._m['tx_d_members/' + id] = { t: Date.now(), r: LiveRev.ok ? LiveRev.n : null, p: Promise.resolve(v), ok: true }; return v; },
+  memberNotActive(m) { return !m ? 'সদস্য পাওয়া যায়নি' : m.status === 'pending' ? 'সদস্যের ভর্তি এখনো অনুমোদন হয়নি — আগে "অনুমোদন তালিকা" থেকে ভর্তি অনুমোদন দিন (' + m.memberId + ')' : m.status === 'closed' ? 'এই সদস্য ক্লোজ করা হয়েছে (' + m.memberId + ')' : 'সদস্য সক্রিয় নয় (' + (m.status || '?') + ')'; },
   // শাখার সমিতি snapshot (ব্যালেন্স রিপোর্টের জন্য — প্রতি সমিতি ১ রিড)
   // ভাউচার (তারিখ সীমা) — ৬০ সেকেন্ড ক্যাশ, যেকোনো লেখার পর মুছে যায়
   async vouchers(b, from, upto) { return DCache.get('tx_v_' + b + '|' + from + '|' + upto, [[b], from, upto], async src => (await db.collection('vouchers').where('bd', '>=', b + '_' + from).where('bd', '<=', b + '_' + upto).get({ source: src })).docs.map(d => d.data())); },

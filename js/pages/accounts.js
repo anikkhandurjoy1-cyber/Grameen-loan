@@ -98,7 +98,7 @@ const DepOpen = {
       if (d.comp && !num(f.instAmount)) fail('কিস্তির পরিমাণ দিন');
       if (d.dtype === 'RD' && !f.sched) fail('DPS এর Deposit Type (শিডিউল) বাছাই করুন');
       if (d.dtype !== 'SB' && !num(f.months)) fail('মেয়াদ (মাস) দিন');
-      const m = await Data.member(f.member); if (!m || m.status !== 'active') fail('সদস্য সক্রিয় নয়');
+      const m = await Data.memberFresh(f.member); if (!m || m.status !== 'active') fail(Data.memberNotActive(m));
       const exist = (await Data.accountsOf(f.branch, f.member, 'dep', f.type)).filter(a => a.status !== 'closed');
       if (d.dtype === 'SB' && exist.length) fail(`এই সদস্যের ${d.name} একাউন্ট আগে থেকেই আছে: ${exist[0].accNo}`);
       const accNo = await newAccNo(f.branch, f.member);
@@ -239,7 +239,7 @@ const LoanForm = {
     const staff = !!opts.staff;
     let memberId = d.member, samity = '', title = '', phone = '';
     if (staff) { const e = (await Data.employees(d.branch)).find(x => x.empId === d.member); if (!e) fail('কর্মী পাওয়া যায়নি'); memberId = 'E' + e.empId; title = e.name; phone = e.mobile; }
-    else { const m = await Data.member(d.member); if (!m || m.status !== 'active') fail('সদস্য সক্রিয় নয়'); samity = m.samity; title = m.name; phone = m.mobile; }
+    else { const m = await Data.memberFresh(d.member); if (!m || m.status !== 'active') fail(Data.memberNotActive(m)); samity = m.samity; title = m.name; phone = m.mobile; }
     const prod = REF.LOAN[d.type]; if (!prod) fail('ঋণের ধরন সঠিক নয়');
     const active = (await Data.accountsOf(d.branch, memberId, 'loan')).filter(a => a.status === 'active');
     if (active.length && !opts.noConfirm && !confirm(`এই ${staff ? 'কর্মীর' : 'সদস্যের'} চলমান ঋণ আছে (${active.map(a => a.accNo).join(', ')})। তবুও নতুন ঋণ দেবেন?`)) fail('বাতিল করা হয়েছে');
