@@ -29,7 +29,7 @@ const LiveRev = {
           try { if (location.hash.replace('#', '').split('?')[0] === 'dashboard' && typeof Dash !== 'undefined') Dash.load(null, true); } catch (e) {}
         }
         LiveRev.n = n; LiveRev.ok = true; const w = LiveRev._w; LiveRev._w = []; w.forEach(f => f());
-      }, () => {});
+      }, () => { LiveRev.started = false; setTimeout(() => { if (auth.currentUser) LiveRev.start(); }, 800); }); // লগইনের আগে শুরু হলে — পরে আবার
     } catch (e) {}
   },
 };
@@ -684,6 +684,7 @@ async function onSignedIn(fbUser, refresh) {
   App.branch = (saved && (!allowed || allowed.includes(saved)) && bl.some(b => b.code === saved)) ? saved : (App.user.branch || (bl[0] && bl[0].code) || '');
   db.collection('users').doc(fbUser.uid).update({ lastActivity: FV.serverTimestamp() }).catch(() => {});
   try { localStorage.setItem('gaaBoot', JSON.stringify({ uid: fbUser.uid, user: App.user, t: Date.now() })); } catch (e) {}
+  LiveRev.start();
   if (refresh) { try { buildSidebar(); refreshBranchBadge(); } catch (e) {} return; }
   startApp();
 }
