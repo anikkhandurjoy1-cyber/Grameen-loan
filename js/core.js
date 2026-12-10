@@ -39,8 +39,8 @@ try { const _b = db.batch.bind(db); db.batch = () => { const b = _b(); const c =
 try {
   const bump = () => { try { db.collection('meta').doc('rev').set({ n: firebase.firestore.FieldValue.increment(1), at: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {}); } catch (e) {} try { ['snapd_', 'dash_', 'gl_', 'tx_', 'midx_', 'aidx_', 'sam_', 'emp_', 'branches'].forEach(k => Cache.drop(k)); } catch (e) {} };
   const DR = firebase.firestore.DocumentReference.prototype;
-  ['set', 'update', 'delete'].forEach(m => { const o = DR[m]; DR[m] = function (...a) { const p = o.apply(this, a); if (this.path !== 'meta/rev') p.then(bump, () => {}); return p; }; });
-  const CR = firebase.firestore.CollectionReference.prototype; const oa = CR.add; CR.add = function (...a) { const p = oa.apply(this, a); p.then(bump, () => {}); return p; };
+  ['set', 'update', 'delete'].forEach(m => { const o = DR[m]; DR[m] = function (...a) { const p = o.apply(this, a); if (!/^(meta|users|sessions|logs)\//.test(this.path)) p.then(bump, () => {}); return p; }; });
+  const CR = firebase.firestore.CollectionReference.prototype; const oa = CR.add; CR.add = function (...a) { const p = oa.apply(this, a); if (!/^(meta|users|sessions|logs)$/.test(this.path)) p.then(bump, () => {}); return p; };
 } catch (e) {}
 const FV = firebase.firestore.FieldValue;
 const IMGBB_KEY = '3b6c1d56d21a4c3f52beb52c55859a28';
@@ -649,7 +649,7 @@ async function doLogin() {
   catch (e) { err.textContent = 'ইউজার আইডি বা পাসওয়ার্ড ভুল'; err.style.display = 'block'; }
   finally { btn.disabled = false; btn.textContent = 'লগইন করুন →'; }
 }
-async function doLogout() { try { await auth.signOut(); } catch (e) {} location.hash = ''; location.reload(); }
+async function doLogout() { try { localStorage.removeItem('gaaBoot'); } catch (e) {} try { await auth.signOut(); } catch (e) {} location.hash = ''; location.reload(); }
 async function loadPermissions() {
   if (isAdmin()) { App.user._pages = null; return; }
   let pages = [];
@@ -660,7 +660,7 @@ async function loadPermissions() {
   try { rpt = MENU.flatMap(g => (g.items || []).map(i => i[1])).filter(p => /^rpt/.test(p)); } catch (e) {}
   App.user._pages = [...new Set([...pages, ...rpt, 'dashboard', 'home', 'profile'])];
 }
-async function onSignedIn(fbUser) {
+async function onSignedIn(fbUser, refresh) {
   const ud = await db.collection('users').doc(fbUser.uid).get();
   if (!ud.exists) {
     // প্রথম ইউজার → Super Admin হিসেবে বুটস্ট্র্যাপ
@@ -683,7 +683,19 @@ async function onSignedIn(fbUser) {
   const allowed = allowedBranches();
   App.branch = (saved && (!allowed || allowed.includes(saved)) && bl.some(b => b.code === saved)) ? saved : (App.user.branch || (bl[0] && bl[0].code) || '');
   db.collection('users').doc(fbUser.uid).update({ lastActivity: FV.serverTimestamp() }).catch(() => {});
+  try { localStorage.setItem('gaaBoot', JSON.stringify({ uid: fbUser.uid, user: App.user, t: Date.now() })); } catch (e) {}
+  if (refresh) { try { buildSidebar(); refreshBranchBadge(); } catch (e) {} return; }
   startApp();
+}
+// দ্রুত চালু: আগের লগইনের প্রোফাইল এই পিসি/ফোনে জমা থাকলে নেটের অপেক্ষা না করে সাথে সাথে অ্যাপ খোলে, পেছনে যাচাই হয়
+function fastBoot() {
+  try {
+    const j = JSON.parse(localStorage.getItem('gaaBoot') || 'null');
+    if (!j || !j.user || Date.now() - j.t > 7 * 86400000 || j.user.status === 'inactive' || j.user.mustChangePass) return null;
+    App.user = j.user; const saved = localStorage.getItem('gaaBranch'); const allowed = allowedBranches();
+    App.branch = (saved && (!allowed || allowed.includes(saved))) ? saved : (App.user.branch || saved || '');
+    $('#loader').style.display = 'none'; startApp(); return j.uid;
+  } catch (e) { return null; }
 }
 // প্রিন্টে লোগো নিশ্চিত করতে data URL হিসেবে রাখা
 function preloadLogo() { fetch('logo.png').then(r => r.blob()).then(b => { const fr = new FileReader(); fr.onload = () => App.logoData = fr.result; fr.readAsDataURL(b); }).catch(() => {}); }
@@ -703,13 +715,13 @@ async function startApp() {
   if (window.innerWidth >= 768) { sidebarOpen = false; toggleSidebar(); }
   if (App.user.mustChangePass) { App.render('profile'); toast('🔑 নিরাপত্তার জন্য প্রথমে আপনার পাসওয়ার্ড পরিবর্তন করুন', 'info'); return; }
   App.render(location.hash.slice(1) || 'dashboard');
-  setTimeout(prefetchData, 800); LiveRev.start();
+  setTimeout(prefetchData, 300); LiveRev.start();
 }
 // লগইনের পর পেছনে প্রয়োজনীয় তালিকা আগেই আনা — পরে পেজ খুললে সাথে সাথে দেখায়
 function prefetchData() {
   const b = App.branch, q = [() => Data.branches(), () => Data.ledgers(), () => Data.holidays(), () => Data.purposes(), () => Data.instSettings(), () => Data.employees('')];
   if (b) q.push(() => Data.samities(b), () => Data.employees(b), () => Data.memberIdx(b), () => Data.accIdx(b));
-  q.reduce((pr, f) => pr.then(() => f().catch(() => {})), Promise.resolve());
+  q.forEach(f => { try { f().catch(() => {}); } catch (e) {} }); // সমান্তরালে
 }
 async function refreshBranchBadge() {
   const b = await Data.branch(App.branch);
@@ -732,11 +744,14 @@ async function loadNotice() {
     else bar.style.display = 'none';
   } catch (e) {}
 }
-document.addEventListener('DOMContentLoaded', () => auth.onAuthStateChanged(async u => {
-  $('#loader').style.display = 'none';
-  if (u) { try { await onSignedIn(u); } catch (e) { console.error(e); toast('লোড সমস্যা: ' + e.message, 'error'); } }
-  else { App.user = null; $('#app').style.display = 'none'; $('#loginScreen').style.display = 'flex'; }
-}));
+document.addEventListener('DOMContentLoaded', () => {
+  const bootUid = fastBoot();
+  auth.onAuthStateChanged(async u => {
+    $('#loader').style.display = 'none';
+    if (u) { try { await onSignedIn(u, !!bootUid && bootUid === u.uid); } catch (e) { console.error(e); if (!bootUid) toast('লোড সমস্যা: ' + e.message, 'error'); } }
+    else { if (bootUid) { try { localStorage.removeItem('gaaBoot'); } catch (e) {} location.reload(); return; } App.user = null; $('#app').style.display = 'none'; $('#loginScreen').style.display = 'flex'; }
+  });
+});
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && $('#loginScreen').style.display === 'flex') doLogin(); });
 
 // ─────────────── জেনেরিক CRUD পেজ ───────────────
