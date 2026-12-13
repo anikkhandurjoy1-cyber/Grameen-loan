@@ -249,12 +249,14 @@ async function perfRows(f, grp) {
     const rec = await R.recovery(ff, f.from, f.upto);
     const ts = (await R.txns(ff, f.from, f.upto)).filter(t => !R.isTrf(t));
     const key = (samity, m) => grp === 'branch' ? b : grp === 'center' ? samity : grp === 'employee' ? c.fo(samity) || '—' : m;
-    const z = () => ({ mem: new Set(), dep: 0, ln: 0, lb: 0, ld: 0, en: 0, ea: 0 });
+    const z = () => ({ mem: new Set(), dep: 0, ln: 0, lb: 0, ld: 0, en: 0, ea: 0, bn: 0, cdN: 0, cdA: 0, edN: 0, edA: 0, lacc: new Set() });
     const row = k => out[k] = out[k] || { k, b0: z(), b1: z(), inOut: 0, depNet: 0, dn: 0, da: 0, due: 0, rcv: 0, dueRec: 0, adv: 0, newMem: 0, outMem: 0 };
-    const fill = (snap, side, date) => snap.list.forEach(s => { if (s.st === 'closed') return; const r = row(key(s.samity, s.m))[side]; r.mem.add(s.m); if (s.k === 'loan') { const { st } = R.loanSt(s, date); r.ln++; r.lb += f.sc === 'without' ? st.principalOut : st.outstanding; r.ld += st.overdue; if (st.expired) { r.en++; r.ea += st.outstanding; } } else r.dep += num(s.b); });
+    const fill = (snap, side, date) => snap.list.forEach(s => { if (s.st === 'closed') return; const r = row(key(s.samity, s.m))[side]; r.mem.add(s.m); if (s.k === 'loan') { const { st } = R.loanSt(s, date); const ob = f.sc === 'without' ? st.principalOut : st.outstanding; r.ln++; r.lb += ob; r.ld += st.overdue; if (num(s.b) > 0) { r.bn++; r.lacc.add(s.accNo || s.a || (s.m + '|' + s.od)); } if (st.expired) { r.en++; r.ea += st.outstanding; if (num(s.b) > 0) { r.edN++; r.edA += st.outstanding; } } else if (st.overdue > 0.001) { r.cdN++; r.cdA += st.overdue; } } else r.dep += num(s.b); });
     fill(o, 'b0', addDays(f.from, -1)); fill(c, 'b1', f.upto);
     ts.forEach(t => { const r = row(key(t.samity, t.memberId)); const cl = R.cls(t); if (cl === 'disb') { r.dn++; r.da += num(t.amount); } if (cl === 'depRcv') r.depNet += num(t.amount); if (cl === 'depPay') r.depNet -= num(t.amount); });
-    rec.rows.forEach(x => { const r = row(key(x.s.samity, x.s.m)); r.due += x.receivable; r.rcv += f.sc === 'without' ? x.got.p : x.got.a; r.dueRec += x.due + x.exp; r.adv += x.adv; });
+    rec.rows.forEach(x => { const r = row(key(x.s.samity, x.s.m)); r.due += x.receivable; r.rcv += f.sc === 'without' ? x.got.p : x.got.a; r.dueRec += x.due + x.exp; r.adv += x.adv; r.reg = (r.reg || 0) + x.reg; });
+    // এই সময়ে সম্পূর্ণ পরিশোধ: শুরুতে বাকি ছিল, শেষে শূন্য
+    { const bal0 = {}; o.list.forEach(s => { if (s.k === 'loan' && num(s.b) > 0) bal0[s.accNo || (s.m + '|' + s.od)] = s; }); c.list.forEach(s => { if (s.k !== 'loan') return; const id = s.accNo || (s.m + '|' + s.od); if (bal0[id] && num(s.b) <= 0.001) { const r = row(key(s.samity, s.m)); r.fpN = (r.fpN || 0) + 1; r.fpA = (r.fpA || 0) + num(s.pr || bal0[id].pr); } }); }
   }
   Object.values(out).forEach(r => { r.newMem = [...r.b1.mem].filter(m => !r.b0.mem.has(m)).length; r.outMem = [...r.b0.mem].filter(m => !r.b1.mem.has(m)).length; });
   return { rows: Object.values(out).sort((a, b) => String(a.k).localeCompare(String(b.k))), lab: await R.glabel(grp, bs) };
@@ -270,20 +272,63 @@ ReportPage({
   run: async f => { const { rows } = await perfRows(f, 'center'); const sm = await R.sams(f.branch);
     return { title: 'Samity Performance Report', html: UI.table(perfCols(null, [{ g: 'Samity', h: 'Code', f: r => esc(String(r.k).slice(-4)) }, { g: 'Samity', h: 'Name', f: r => esc((sm[r.k] || {}).name || '') }]), rows) }; },
 });
+// eKisti এর Periodical Progress Report — সমিতির নামে চাপলে সেই সমিতির সদস্যভিত্তিক রিপোর্ট; রঙিন লেখা
+const PP_C = { prev: '#1d4ed8', cur: '#047857', inc: '#16a34a', dec: '#dc2626', due: '#dc2626', exp: '#b91c1c', head: '#eef2ff' };
+const ppNum = (v, color, bold) => `<span style="color:${color};${bold ? 'font-weight:700' : ''}">${n2(v)}</span>`;
+const ppDiff = v => `<span style="color:${v > 0.001 ? PP_C.inc : v < -0.001 ? PP_C.dec : '#475569'};font-weight:700">${n2(v)}</span>`;
+const PPSub = {
+  f: null,
+  show(w, samity) {
+    const f = { ...PPSub.f, samity, grp: 'member' };
+    ReportPage.defs.rptPeriodProgress.run(f).then(async r => { const info = await ReportPage.info(f).catch(() => []); printHTML(r.title, r.html, { win: w || undefined, landscape: true, info }); }).catch(e => alert(e.message || e));
+  },
+};
+window.PPSub = PPSub;
 ReportPage({
   id: 'rptPeriodProgress', title: 'পর্যায়ক্রমিক অগ্রগতি রিপোর্ট', landscape: true, fromDefault: 'month',
-  filters: [F.branch, F.btype, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, F.samity, F.employee, { ...R.GROUP, opts: [['center', 'Center'], ['branch', 'Branch'], ['employee', 'Employee'], ['member', 'Member']] }, { k: 'sc', l: 'Service Charge', t: 'select', opts: [['with', 'With Service Charge'], ['without', 'Without Service Charge']] }],
+  filters: [F.branch, F.btype, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, F.samity, F.employee, { ...R.GROUP, opts: [['center', 'Center'], ['member', 'Member'], ['branch', 'Branch'], ['employee', 'Employee']] }, { k: 'sc', l: 'Service Charge', t: 'select', opts: [['with', 'With Service Charge'], ['without', 'Without Service Charge']] }],
   buttons: [['🖨️ অগ্রগতি বিশ্লেষণ প্রিন্ট', 'analysis']],
-  run: async (f, mode) => { const grp = f.grp || 'center'; const { rows, lab } = await perfRows(f, grp);
-    const G = { center: 'Samity', branch: 'Branch', employee: 'Field Officer', member: 'Member' }[grp]; const name = r => r.k === '—' ? '—' : lab(r.k);
+  run: async (f, mode) => {
+    const grp = f.grp || 'center'; const { rows, lab } = await perfRows(f, grp); PPSub.f = { ...f };
+    const sm = grp === 'center' ? await R.sams(f.branch) : null; const mem = grp === 'member' ? await Data.memberIdx(f.branch) : null;
+    const code = r => r.k === '—' ? '—' : grp === 'center' ? esc(String(r.k).slice(-4)) : grp === 'member' ? esc(r.k) : esc(String(r.k));
+    const nm = r => r.k === '—' ? '—' : grp === 'center' ? esc((sm[r.k] || {}).name || '') : grp === 'member' ? R.name(mem, r.k) : lab(r.k).replace(/^\S+ - /, '');
+    const link = r => grp === 'center' && r.k !== '—' ? `<a href="javascript:void(0)" style="color:#1d4ed8;font-weight:600" onclick="var P=(window.opener&&window.opener.PPSub)?window.opener:(window.parent.PPSub?window.parent:window);var w=window.innerWidth<800||P!==window.opener?null:window.open('','_blank');P.PPSub.show(w,'${esc(r.k)}')">${nm(r)}</a>` : nm(r);
+    const G = { center: 'Samity', member: 'Member', branch: 'Branch', employee: 'Field Officer' }[grp];
+    const first = [{ g: G, h: 'Code', f: code }, { g: G, h: 'Name', f: link }];
     if (mode === 'analysis') {
-      // শুরু বনাম শেষ — বৃদ্ধি (%) ও আদায়ের হার
-      const pct = (a, b) => a ? (r2((b - a) * 100 / a)).toFixed(2) + '%' : (b ? '100.00%' : '0.00%');
-      const blk = (h, a, b) => [{ g: h, h: 'শুরু', f: r => n2(a(r)), r: 1, sum: 1, v: a }, { g: h, h: 'শেষ', f: r => n2(b(r)), r: 1, sum: 1, v: b }, { g: h, h: 'বৃদ্ধি', f: r => pct(a(r), b(r)), r: 1 }];
-      const cols = [SL, { h: G, f: name }, { g: 'সদস্য', h: 'শুরু', f: r => r.b0.mem.size, r: 1, sum: 1, int: 1, v: r => r.b0.mem.size }, { g: 'সদস্য', h: 'শেষ', f: r => r.b1.mem.size, r: 1, sum: 1, int: 1, v: r => r.b1.mem.size }, { g: 'সদস্য', h: 'বৃদ্ধি', f: r => pct(r.b0.mem.size, r.b1.mem.size), r: 1 },
-        ...blk('সঞ্চয় স্থিতি', r => r.b0.dep, r => r.b1.dep), ...blk('ঋণ স্থিতি', r => r.b0.lb, r => r.b1.lb), ...blk('বকেয়া', r => r.b0.ld, r => r.b1.ld),
-        { g: 'এই সময়ে', h: 'বিতরণ', f: r => n2(r.da), r: 1, sum: 1, v: r => r.da }, { g: 'এই সময়ে', h: 'আদায়যোগ্য', f: r => n2(r.due), r: 1, sum: 1, v: r => r.due }, { g: 'এই সময়ে', h: 'আদায়', f: r => n2(r.rcv), r: 1, sum: 1, v: r => r.rcv }, { g: 'এই সময়ে', h: 'আদায়ের হার', f: r => r.due ? (Math.min(r.rcv, r.due) * 100 / r.due).toFixed(2) + '%' : '—', r: 1 }];
-      return { title: 'অগ্রগতি বিশ্লেষণ (Progress Analysis)', html: UI.table(cols, rows) };
+      // eKisti: অগ্রগতি বিশ্লেষণ — প্রতিটি সমিতি তিন লাইনে: Beg / Cur / Diff
+      const L = [];
+      rows.forEach(r => {
+        const b = { mem: r.b0.mem.size, sav: r.b0.dep, bor: r.b0.bn, dn: 0, da: 0, fpN: 0, fpA: 0, out: r.b0.lb, odN: r.b0.cdN + r.b0.edN, odA: r.b0.cdA + r.b0.edA, rec: 0, reg: 0, odc: 0, adv: 0, tot: 0, nod: 0 };
+        const c = { mem: r.b1.mem.size, sav: r.b1.dep, bor: r.b1.bn, dn: r.dn, da: r.da, fpN: r.fpN || 0, fpA: r.fpA || 0, out: r.b1.lb, odN: r.b1.cdN + r.b1.edN, odA: r.b1.cdA + r.b1.edA, rec: r.due, reg: r.reg || 0, odc: r.dueRec, adv: r.adv, tot: r.rcv, nod: Math.max(0, r2(r.due - (r.reg || 0))) };
+        const d = Object.fromEntries(Object.keys(c).map(k => [k, r2(c[k] - b[k])]));
+        const otr = c.rec ? (c.tot * 100 / c.rec) : 0, par0 = b.out ? b.odA * 100 / b.out : 0, par1 = c.out ? c.odA * 100 / c.out : 0;
+        L.push({ r, t: 'Beg', v: b, otr: '0%', par: par0.toFixed(2) + '%', first: 1 }, { r, t: 'Cur', v: c, otr: otr.toFixed(2) + '%', par: par1.toFixed(2) + '%' }, { r, t: 'Diff', v: d, otr: '', par: '' });
+      });
+      const TC = { Beg: PP_C.prev, Cur: PP_C.cur, Diff: '#7c3aed' };
+      const cell = (x, k, int) => x.t === 'Diff' ? (int ? `<span style="color:${x.v[k] > 0 ? PP_C.inc : x.v[k] < 0 ? PP_C.dec : '#475569'};font-weight:700">${x.v[k]}</span>` : ppDiff(x.v[k])) : int ? `<span style="color:${TC[x.t]}">${x.v[k]}</span>` : ppNum(x.v[k], TC[x.t]);
+      const red = (x, k) => x.t === 'Diff' ? ppDiff(x.v[k]) : ppNum(x.v[k], x.v[k] > 0.001 ? PP_C.due : TC[x.t], x.v[k] > 0.001);
+      const th = `<thead><tr style="background:${PP_C.head}"><th rowspan="2">SL</th><th colspan="2">Samity</th><th rowspan="2">Type</th><th>Member</th><th>Savings</th><th>Borrower</th><th colspan="2">Disburse</th><th colspan="2">Full Paid</th><th>Outstanding</th><th colspan="2" style="color:${PP_C.due}">Overdue</th><th>Recoverable</th><th colspan="4" style="color:${PP_C.cur}">Collection</th><th style="color:${PP_C.due}">New Overdue</th><th>OTR</th><th>PAR</th></tr>
+        <tr style="background:${PP_C.head}"><th>Code</th><th>Name</th><th>No</th><th>Amount</th><th>No</th><th>No</th><th>Amount</th><th>No</th><th>Amount</th><th>Amount</th><th>No</th><th>Amount</th><th>Amount</th><th>Regular</th><th>Overdue</th><th>Advance</th><th>Total</th><th>Amount</th><th>%</th><th>%</th></tr></thead>`;
+      const tb = L.map((x, i) => `<tr style="${x.t === 'Diff' ? 'background:#faf5ff;border-bottom:2px solid #94a3b8' : ''}">${x.first ? `<td rowspan="3" class="c">${Math.floor(i / 3) + 1}</td><td rowspan="3" class="c">${code(x.r)}</td><td rowspan="3">${link(x.r)}</td>` : ''}<td class="c"><b style="color:${TC[x.t]}">${x.t}</b></td>
+        <td class="r">${cell(x, 'mem', 1)}</td><td class="r">${cell(x, 'sav')}</td><td class="r">${cell(x, 'bor', 1)}</td><td class="r">${cell(x, 'dn', 1)}</td><td class="r">${cell(x, 'da')}</td><td class="r">${cell(x, 'fpN', 1)}</td><td class="r">${cell(x, 'fpA')}</td><td class="r">${cell(x, 'out')}</td>
+        <td class="r">${x.t === 'Diff' ? cell(x, 'odN', 1) : `<span style="color:${x.v.odN ? PP_C.due : TC[x.t]}">${x.v.odN}</span>`}</td><td class="r">${red(x, 'odA')}</td><td class="r">${cell(x, 'rec')}</td><td class="r">${cell(x, 'reg')}</td><td class="r">${cell(x, 'odc')}</td><td class="r">${cell(x, 'adv')}</td><td class="r"><b>${cell(x, 'tot')}</b></td><td class="r">${red(x, 'nod')}</td>
+        <td class="r"><b style="color:${PP_C.cur}">${x.otr}</b></td><td class="r"><b style="color:${PP_C.due}">${x.par}</b></td></tr>`).join('');
+      return { title: 'Periodical Progress Analysis', html: `<div class="tbl-wrap"><table>${th}<tbody>${tb}</tbody></table></div>` };
     }
-    return { title: 'Periodical Progress Report', html: UI.table(perfCols(lab, [{ h: G, f: name }]), rows) }; },
+    // eKisti মূল রূপ
+    const cnt = (g, h, fn, color) => ({ g, h, f: r => `<span style="color:${color}">${fn(r)}</span>`, r: 1, sum: 1, int: 1, v: fn });
+    const am = (g, h, fn, color, bold) => ({ g, h, f: r => ppNum(fn(r), color, bold), r: 1, sum: 1, v: fn });
+    const dueBlk = (side, label) => [cnt([label, 'Current'], 'NO', r => r[side].cdN, PP_C.due), am([label, 'Current'], 'Amount', r => r[side].cdA, PP_C.due, 1),
+      cnt([label, 'Expired'], 'NO', r => r[side].edN, PP_C.exp), am([label, 'Expired'], 'Amount', r => r[side].edA, PP_C.exp, 1),
+      cnt([label, 'Total'], 'NO', r => r[side].cdN + r[side].edN, PP_C.due), am([label, 'Total'], 'Amount', r => r2(r[side].cdA + r[side].edA), PP_C.due, 1)];
+    const cols = [SL, ...first,
+      cnt('Member Balance', 'Prev', r => r.b0.mem.size, PP_C.prev), cnt('Member Balance', 'Curr', r => r.b1.mem.size, PP_C.cur), cnt('Member Balance', 'In', r => r.newMem, PP_C.inc), cnt('Member Balance', 'Out', r => r.outMem, PP_C.dec),
+      am('Savings Balance', 'Previous', r => r.b0.dep, PP_C.prev), am('Savings Balance', 'Current', r => r.b1.dep, PP_C.cur, 1),
+      am('Loan Outstanding', 'Previous', r => r.b0.lb, PP_C.prev), am('Loan Outstanding', 'Current', r => r.b1.lb, PP_C.cur, 1),
+      cnt('Loan NO', 'Previous', r => r.b0.bn, PP_C.prev), cnt('Loan NO', 'Current', r => r.b1.bn, PP_C.cur),
+      ...dueBlk('b0', 'Total Due Previous'), ...dueBlk('b1', 'Total Due Current')];
+    return { title: 'Periodical Progress Report', html: UI.table(cols, rows) };
+  },
 });
