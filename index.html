@@ -7,7 +7,7 @@
 <link rel="icon" href="logo.png">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.min.css?v=3.4.2">
+<link rel="stylesheet" href="css/app.min.css?v=3.4.3">
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.45.1/apexcharts.min.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -51,7 +51,7 @@
       <img src="logo.png" alt="">
       <div><div class="org-name">গ্রামীন আশার আলো</div><div class="org-sub">কৃষি সমবায় সমিতি লিঃ</div></div>
     </div>
-    <div class="hdr-info"><b id="hdrBranch"></b><span id="hdrDate"></span><span id="hdrUser"></span></div>
+    <div class="hdr-info" onclick="if(innerWidth<768)showBranchModal()"><b id="hdrBranch"></b><span id="hdrDate"></span><span id="hdrUser"></span></div>
     <button class="user-btn hb-branch" onclick="showBranchModal()" title="Change Branch">🏢</button>
     <button class="user-btn hb-prof" onclick="App.go('profile')" title="প্রোফাইল">👤</button>
     <button class="user-btn lang-btn" id="langBtn" onclick="Lang.set(Lang.cur==='en'?'bn':'en')" title="Language">English</button>
@@ -73,6 +73,6 @@
   </nav>
 </div>
 
-<script defer src="js/app.min.js?v=3.4.2"></script>
+<script defer src="js/app.min.js?v=3.4.3"></script>
 </body>
 </html>
