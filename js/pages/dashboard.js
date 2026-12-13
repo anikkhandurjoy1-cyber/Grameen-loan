@@ -37,6 +37,7 @@ const HOME_TILES = [
   ['কালেকশন শীট', 'rptCollSheet', '📝', '#e0f2fe'], ['এ্যাকাউন্ট ভিত্তিক প্রাপ্তি-প্রদান', 'rptAccRecPay', '🏧', '#dcfce7'], ['ক্যাশ বুক (ক্যাশ এবং ব্যাংক)', 'rptCashBook', '🏛️', '#fef3c7'], ['ডি.সি.আর', 'rptDCR', '📊', '#fee2e2'],
   ['লোন রিকভারি রিপোর্ট', 'rptRecovery', '📈', '#fef9c3'], ['প্রাপ্তি প্রদান-২', 'rptRecPay2', '🧮', '#dbeafe'], ['ভর্তি রেজিঃ', 'rptAdmission', '📇', '#ffedd5'], ['বিতরণ রেজিঃ', 'rptDisbReg', '📓', '#f1f5f9'],
   ['ফিল্ড অফিসার রিপোর্ট', 'rptFieldOfficer', '🧑‍🌾', '#e0f2fe'], ['সদস্য ব্যালেন্স রিপোর্ট', 'rptMemberBalance', '📑', '#fef3c7'], ['ডি.পি.এস জমা', 'dpsRcv', '🪙', '#fef9c3'], ['সঞ্চয় লেনদেন ব্লক', 'lienAdd', '🔒', '#f1f5f9'],
+  ['কর্মচারী পেমেন্ট', 'empPay', '💸', '#dcfce7'],
 ];
 const Home = {
   html() {

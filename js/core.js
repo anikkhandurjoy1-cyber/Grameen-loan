@@ -696,7 +696,8 @@ async function loadPermissions() {
   // eKisti এর মত — সব কর্মী সব রিপোর্ট দেখতে পারবে (ডেটা নিজের শাখার মধ্যেই সীমিত থাকে: allowedBranches)
   let rpt = [];
   try { rpt = MENU.flatMap(g => (g.items || []).map(i => i[1])).filter(p => /^rpt/.test(p)); } catch (e) {}
-  App.user._pages = [...new Set([...pages, ...rpt, 'dashboard', 'home', 'profile'])];
+  const extra = pages.includes('salProcess') || pages.includes('salList') ? ['empPay'] : []; // নতুন পেজ: বেতন দেখার অনুমতি থাকলে কর্মচারী পেমেন্টও
+  App.user._pages = [...new Set([...pages, ...rpt, ...extra, 'dashboard', 'home', 'profile'])];
 }
 async function onSignedIn(fbUser, refresh) {
   const ud = await db.collection('users').doc(fbUser.uid).get();

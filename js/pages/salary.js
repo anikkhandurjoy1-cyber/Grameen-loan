@@ -113,3 +113,59 @@ function SalSlip(js) {
   const r = JSON.parse(js);
   printHTML('Pay Slip', `<div style="margin:6px 0"><b>${esc(r.name)}</b> (${esc(r.empId)}) — ${esc(r.month)} • Posting Date: ${fmtD(r.date)}</div>` + UI.table([{ h: 'Component', f: x => x[0] }, { h: 'Amount', f: x => amt(x[1]), r: 1 }], [...SAL.map(s => [s[1] + (s[3] < 0 ? ' (Deduction)' : ''), num(r[s[0]])]), ['Total Earning', r.earn], ['Total Deduction', r.ded], ['Total Payment', r.pay]]));
 }
+
+// ── কর্মচারী পেমেন্ট: শাখার কর্মচারীর Salary Account (5002) থেকে নগদ/ব্যাংকে বেতন প্রদান + সাম্প্রতিক লেনদেন ──
+App.page('empPay', {
+  title: 'কর্মচারী পেমেন্ট', icon: '💸',
+  render: () => `<div class="report-filter">${UI.grid([F.branch, { k: 'employee', l: 'Employee Name', t: 'select', req: 1 }, { k: 'date', l: 'Payment Date', t: 'date', req: 1 },
+    { k: 'ledger', l: 'Payment Type', t: 'select' }, { k: 'amount', l: 'Payment Amount', t: 'number', req: 1 }, { k: 'narration', l: 'Comments', t: 'text' }], 3)}
+    <div class="ep-info"></div>
+    <div class="filter-actions">${UI.btn('💸 Payment', 'EmpPay.save(this)', 'btn-success')}</div></div>
+    <div class="card"><h3 style="margin:0 0 8px">🕘 সাম্প্রতিক লেনদেন</h3><div class="ep-recent"><div class="mini">লোড হচ্ছে...</div></div></div>`,
+  init: async el => {
+    await Pick.branch(el, 'branch'); await Pick.employee(el, 'employee', 'branch', { blank: '------------' });
+    UI.el(el, 'date').value = await businessDate();
+    const lm = await Data.ledgerMap(); UI.fill(UI.el(el, 'ledger'), Object.entries(lm).filter(([c, l]) => isCashGl(lm, c) && l.leaf !== false).map(([c, l]) => ({ c, n: l.name })), x => x.c, x => x.c + ' - ' + x.n);
+    if (UI.el(el, 'ledger').querySelector(`option[value="${REF.GL.cash}"]`)) UI.el(el, 'ledger').value = REF.GL.cash;
+    UI.el(el, 'employee').addEventListener('change', () => EmpPay.info(el));
+    UI.el(el, 'branch').addEventListener('change', () => { $('.ep-info', el).innerHTML = ''; EmpPay.recent(el); });
+    EmpPay.recent(el);
+  },
+});
+const EmpPay = {
+  async salAcc(branch, empId) { return (await Data.accountsOf(branch, 'E' + empId, 'other', '5002')).find(a => a.status !== 'closed'); },
+  async info(el) {
+    const f = UI.get(el); const box = $('.ep-info', el); if (!f.employee) { box.innerHTML = ''; return EmpPay.recent(el); }
+    const a0 = await EmpPay.salAcc(f.branch, f.employee);
+    if (!a0) { box.innerHTML = `<div class="alert alert-warning">এই কর্মচারীর Employee Salary Account নেই — আগে বেতন বিতরণ করুন বা কর্মচারী নিবন্ধনে একাউন্ট খুলুন।</div>`; return EmpPay.recent(el); }
+    const a = await Data.account(a0.accNo);
+    box.innerHTML = UI.info([['Salary Account', esc(a.accNo)], ['Account Title', esc(a.title || '')], ['Available Balance', `<b style="color:${num(a.balance) > 0 ? 'var(--success,#16a34a)' : '#dc2626'}">${tk(a.balance)}</b>`]]);
+    el._acc = a; UI.el(el, 'amount').placeholder = 'সর্বোচ্চ ' + amt(a.balance);
+    EmpPay.recent(el);
+  },
+  async recent(el) {
+    const f = UI.get(el); const box = $('.ep-recent', el); if (!f.branch) return;
+    const emps = (await Data.employees(f.branch)).filter(e => e.status !== 'inactive' && (!f.employee || e.empId === f.employee));
+    const accs = (await Promise.all(emps.map(e => EmpPay.salAcc(f.branch, e.empId)))).filter(Boolean);
+    const nm = Object.fromEntries(emps.map(e => ['E' + e.empId, e.empId + ' - ' + e.name]));
+    let ts = [];
+    for (let i = 0; i < accs.length; i += 10) { const ch = accs.slice(i, i + 10).map(a => a.accNo); ts.push(...(await db.collection('txns').where('accNo', 'in', ch).get()).docs.map(d => d.data())); }
+    ts = ts.filter(t => !t.cancelled).sort((a, b) => ((b.date || '') + (b.vno || '')).localeCompare((a.date || '') + (a.vno || ''))).slice(0, 30);
+    box.innerHTML = ts.length ? UI.table([SL, { h: 'Date', f: t => fmtD(t.date) }, { h: 'Employee', f: t => esc(nm[t.memberId] || t.memberId || '') }, { h: 'Account', f: t => esc(t.accNo) },
+      { h: 'Details', f: t => esc(TT_NAME[t.tt] || t.narration || t.tt || '') }, { h: 'Salary In', f: t => t.dc === 'C' ? amt(t.amount) : '', r: 1 }, { h: 'Payment', f: t => t.dc === 'D' ? `<b style="color:#dc2626">${amt(t.amount)}</b>` : '', r: 1 },
+      { h: 'Voucher', f: t => t.vno ? UI.btn('🧾 ' + t.vno, `Receipt.print('${t.vno}')`, 'btn-outline btn-sm') : '' }], ts) : '<div class="mini">এই শাখার কর্মচারীর কোনো বেতন লেনদেন নেই</div>';
+  },
+  save(btn) {
+    const el = $('#page-empPay');
+    return guard(btn, async () => {
+      UI.validate(el); const f = UI.get(el); if (!f.employee) fail('কর্মচারী বাছাই করুন');
+      const a0 = await EmpPay.salAcc(f.branch, f.employee); if (!a0) fail('এই কর্মচারীর Employee Salary Account নেই');
+      const a = await Tx.acc(a0.accNo);
+      if (!confirm(`${a.title || f.employee} কে ${tk(f.amount)} বেতন প্রদান করবেন?`)) return;
+      const part = await Tx.debit(a, f.amount, { contraGl: f.ledger || REF.GL.cash, tt: 'SALARY_PAY', narration: f.narration || 'বেতন প্রদান' });
+      const vno = await Tx.post(f.branch, f.date, 'SALARY_PAY', `কর্মচারী বেতন প্রদান ${a.accNo} - ${a.title || ''}`, [part], { authType: 'Employee Payment' });
+      toast('✅ বেতন প্রদান হয়েছে — ভাউচার ' + vno); UI.el(el, 'amount').value = ''; UI.el(el, 'narration').value = '';
+      await EmpPay.info(el);
+    });
+  },
+};
