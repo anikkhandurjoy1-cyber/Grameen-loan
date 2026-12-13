@@ -295,16 +295,35 @@ CrudPage({
 // ── ক্লোজিং বিজনেস ডে ──
 App.page('dayClose', {
   title: 'ক্লোজিং বিজনেস ডে', icon: '🔒',
-  render: () => UI.card('', UI.grid([{ k: 'branch', l: 'Branch Name', t: 'select', req: 1 }, { k: 'cur', l: 'Current Business Date', t: 'date', ro: 1 }, { k: 'next', l: 'Next Business Date', t: 'date', ro: 1 }], 3)
-    + `<div class="alert alert-info">দিন বন্ধ করলে বিজনেস ডেট পরের কর্মদিবসে যাবে (শুক্রবার ও ছুটি বাদ দিয়ে)। অনুমোদনের অপেক্ষায় থাকা লেনদেন থাকলে দিন বন্ধ হবে না।</div><div class="actions">${UI.btn('Start Closing', 'DayClose.run(this)', 'btn-danger')}</div>`)
+  // eKisti এর মত: কার্ড — শাখা, বর্তমান/পরের বিজনেস ডেট, দুই বাক্স (নীল → সবুজ), Start Closing
+  render: () => `<div class="card dc-card"><div class="dc-head"><span class="dc-ic">📅</span><b>CLOSING CURRENT BUSINESS DAY</b></div>
+    ${UI.grid([{ k: 'branch', l: 'Branch Name', t: 'select', req: 1 }, { k: 'cur', l: 'Current Business Date', t: 'date', ro: 1, req: 1 }, { k: 'next', l: 'Next Business Date', t: 'date', ro: 1, req: 1 }], 1)}
+    <div class="dc-box dc-cur"><small>Current Business Date</small><b class="dc-c">—</b></div><div class="dc-arrow">↓</div><div class="dc-box dc-next"><small>Next Business Date</small><b class="dc-n">—</b></div>
+    <div class="dc-cash"></div>
+    <div class="dc-note">Closing This Day Signs You Out And Opens The Next Business Day.</div>
+    ${UI.btn('🔒 Start Closing', 'DayClose.run(this)', 'btn-primary dc-btn')}</div>`
     + UI.card('ক্লোজিং লগ', '<div class="dl"></div>'),
   init: async el => {
     await Pick.branch(el, 'branch');
-    const load = async () => { Cache.drop('branches'); const b = await Data.branch(UI.el(el, 'branch').value); const cur = (b && b.businessDate) || today(); UI.el(el, 'cur').value = cur; UI.el(el, 'next').value = await DayClose.next(cur, b.code); DayClose.logs(); };
+    const load = async () => { Cache.drop('branches'); const b = await Data.branch(UI.el(el, 'branch').value); const cur = (b && b.businessDate) || today(); UI.el(el, 'cur').value = cur; const nx = await DayClose.next(cur, b.code); UI.el(el, 'next').value = nx; $('.dc-c', el).textContent = fmtD(cur); $('.dc-n', el).textContent = fmtD(nx); DayClose.cashBox(el); DayClose.logs(); };
     UI.el(el, 'branch').addEventListener('change', load); await load();
   },
 });
 const DayClose = {
+  // ক্যাশবুকের মতই হিসাব: সব নগদ লেজার (Cash In Hand ইত্যাদি) — আগের ব্যালেন্স, আজ গ্রহণ, আজ প্রদান, দিন শেষের ব্যালেন্স
+  async cash(branch, date) {
+    const lm = await Data.ledgerMap(); const codes = Object.keys(lm).filter(c => c.startsWith('1111') && lm[c].leaf); // শুধু হাতে নগদ (ব্যাংক বাদ)
+    const [bef, day] = await Promise.all([GLX.before([branch], date), GLX.range([branch], date, date)]);
+    const sumOf = (m, k) => r2(sum(codes, c => num((m[c] || {})[k])));
+    const open = r2(sumOf(bef, 'dr') - sumOf(bef, 'cr')), rc = sumOf(day, 'dr'), py = sumOf(day, 'cr');
+    return { open, rc, py, close: r2(open + rc - py), net: r2(rc - py) };
+  },
+  async cashBox(el) {
+    const f = UI.get(el); const box = $('.dc-cash', el); if (!f.branch || !f.cur) return;
+    try { const c = await DayClose.cash(f.branch, f.cur); const col = v => v < 0 ? '#dc2626' : 'inherit';
+      box.innerHTML = UI.info([['আগের হাতে নগদ', `<b style="color:${col(c.open)}">${amt(c.open)}</b>`], ['আজ নগদ গ্রহণ', `<b style="color:#16a34a">${amt(c.rc)}</b>`], ['আজ নগদ প্রদান', `<b style="color:#dc2626">${amt(c.py)}</b>`], ['দিন শেষে হাতে নগদ', `<b style="color:${col(c.close)};font-size:16px">${amt(c.close)}</b>`]]);
+    } catch (e) { box.innerHTML = ''; }
+  },
   async next(cur, branch) { let d = addDays(cur, 1); for (let i = 0; i < 30; i++) { if (!isFriday(d) && !(await isHoliday(d, branch))) return d; d = addDays(d, 1); } return d; },   // শুক্রবার বন্ধ
   run(btn) {
     const el = $('#page-dayClose');
@@ -313,23 +332,22 @@ const DayClose = {
       const pend = await db.collection('vouchers').where('bd', '==', f.branch + '_' + f.cur).get();
       const p = pend.docs.filter(d => d.data().status === 'pending').length;
       if (p) fail(p + ' টি লেনদেন অনুমোদনের অপেক্ষায় — আগে অনুমোদন/বাতিল করুন');
-      const g = await db.collection('glDaily').doc(f.branch + '_' + f.cur).get();
-      const cash = g.exists && g.data().gl && g.data().gl[REF.GL.cash] ? num(g.data().gl[REF.GL.cash].dr) - num(g.data().gl[REF.GL.cash].cr) : 0;
-      if (!confirm(`${fmtD(f.cur)} তারিখ বন্ধ করে ${fmtD(f.next)} খুলবেন?\nআজকের নগদ নিট পরিবর্তন: ${tk(cash)}`)) return;
+      const c = await DayClose.cash(f.branch, f.cur); const cash = c.net;
+      if (!confirm(`${fmtD(f.cur)} তারিখ বন্ধ করে ${fmtD(f.next)} খুলবেন?\nদিন শেষে হাতে নগদ: ${tk(c.close)} (আজ গ্রহণ ${tk(c.rc)}, প্রদান ${tk(c.py)})`)) return;
       const b = db.batch();
       // শাখার ডকুমেন্ট আইডি কোড থেকে আলাদা হতে পারে (যেমন বাউসাম শাখা) — আসল ডক খুঁজে আপডেট
       Cache.drop('branches'); const bd = await Data.branch(f.branch); if (!bd) fail('শাখা পাওয়া যায়নি');
       b.set(db.collection('branches').doc(bd.id || f.branch), { businessDate: f.next }, { merge: true });
-      b.set(db.collection('dayCloseLogs').doc(f.branch + '_' + f.cur), { branch: f.branch, closed: f.cur, opened: f.next, cashNet: cash, by: App.user.userId, on: FV.serverTimestamp() });
+      b.set(db.collection('dayCloseLogs').doc(f.branch + '_' + f.cur), { branch: f.branch, closed: f.cur, opened: f.next, cashNet: cash, cashOpen: c.open, cashRcv: c.rc, cashPay: c.py, cashClose: c.close, by: App.user.userId, on: FV.serverTimestamp() });
       await b.commit(); Cache.drop('branches'); await refreshBranchBadge(); toast('✅ বিজনেস ডেট এখন ' + fmtD(f.next));
-      UI.el(el, 'cur').value = f.next; UI.el(el, 'next').value = await DayClose.next(f.next, f.branch); DayClose.logs();
+      UI.el(el, 'cur').value = f.next; UI.el(el, 'next').value = await DayClose.next(f.next, f.branch); $('.dc-c', el).textContent = fmtD(f.next); $('.dc-n', el).textContent = fmtD(UI.el(el, 'next').value); DayClose.cashBox(el); DayClose.logs();
     });
   },
   async logs() {
     const el = $('#page-dayClose'); const br = UI.el(el, 'branch').value;
     const s = await db.collection('dayCloseLogs').where('branch', '==', br).get();
     const rows = s.docs.map(d => d.data()).sort((a, b) => b.closed.localeCompare(a.closed)).slice(0, 30);
-    $('.dl', el).innerHTML = UI.table([{ h: 'Closed Date', f: r => fmtD(r.closed) }, { h: 'Opened Date', f: r => fmtD(r.opened) }, { h: 'Cash Net', f: r => amt(r.cashNet), r: 1 }, { h: 'By', f: r => r.by }, { h: 'On', f: r => tsStr(r.on) }], rows);
+    $('.dl', el).innerHTML = UI.table([{ h: 'Closed Date', f: r => fmtD(r.closed) }, { h: 'Opened Date', f: r => fmtD(r.opened) }, { h: 'আজ নগদ গ্রহণ', f: r => r.cashRcv != null ? amt(r.cashRcv) : '', r: 1 }, { h: 'আজ নগদ প্রদান', f: r => r.cashPay != null ? amt(r.cashPay) : '', r: 1 }, { h: 'নিট', f: r => amt(r.cashNet), r: 1 }, { h: 'দিন শেষে হাতে নগদ', f: r => r.cashClose != null ? `<b style="color:${r.cashClose < 0 ? '#dc2626' : 'inherit'}">${amt(r.cashClose)}</b>` : '', r: 1 }, { h: 'By', f: r => r.by }, { h: 'On', f: r => tsStr(r.on) }], rows);
   },
 };
 

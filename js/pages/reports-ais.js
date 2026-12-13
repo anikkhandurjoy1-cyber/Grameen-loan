@@ -441,6 +441,16 @@ ReportPage({
 
 // ── ক্যাশবুক (Cash & Bank Book Report) ──
 // ক্যাশবুকের লেজার লিংক → Cash & Bank Details (eKisti finance-report-cashbanksub)
+function takaWords(n) {
+  n = Math.round(Number(n) || 0); if (!n) return 'ZERO ONLY';
+  const a = ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN', 'EIGHTEEN', 'NINETEEN'], t = ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY', 'EIGHTY', 'NINETY'];
+  const two = x => x < 20 ? a[x] : t[Math.floor(x / 10)] + (x % 10 ? ' ' + a[x % 10] : '');
+  const three = x => { const h = Math.floor(x / 100), r = x % 100; return (h ? a[h] + ' HUNDRED' : '') + (h && r ? ' AND ' : '') + (r ? two(r) : ''); };
+  const parts = []; const neg = n < 0; n = Math.abs(n);
+  [[1e9, 'BILLION'], [1e6, 'MILLION'], [1e3, 'THOUSAND']].forEach(([v, w]) => { if (n >= v) { parts.push(three(Math.floor(n / v)) + ' ' + w); n %= v; } });
+  if (n) parts.push((parts.length && n < 100 ? 'AND ' : '') + three(n));
+  return (neg ? 'MINUS ' : '') + parts.join(parts.length > 1 && !/^AND /.test(parts[parts.length - 1]) ? ', ' : ' ').replace(/, AND /, ' AND ') + ' ONLY';
+}
 const CashSub = {
   det: {}, meta: {},
   show(w, key) {
@@ -459,8 +469,24 @@ ReportPage({
     const vs = []; for (const b of bs) (await Data.vouchers(b, f.from, f.upto)).forEach(v => { if (v.status === 'posted' && v.lines.some(l => cashCodes.includes(l.gl))) vs.push(v); });
     vs.sort((a, b) => (a.date + a.vno).localeCompare(b.date + b.vno));
     if (mode === 'dv' || mode === 'cv') {
-      const pick = vs.filter(v => mode === 'dv' ? v.lines.some(l => cashCodes.includes(l.gl) && l.cr) : v.lines.some(l => cashCodes.includes(l.gl) && l.dr));
-      return { title: mode === 'dv' ? 'Debit Voucher' : 'Credit Voucher', html: pick.map(v => `<div style="page-break-inside:avoid;margin-bottom:14px;border:1px solid #999;padding:6px"><div class="ig"><p><b>Voucher :</b> ${v.vno}</p><p><b>Date :</b> ${fmtD(v.date)}</p><p></p></div><div>${esc(v.narration)}</div>` + UI.table([{ h: 'Ledger', f: l => glName(lm, l.gl) }, { h: 'Debit', f: l => l.dr ? amt(l.dr) : '', r: 1, sum: 1, v: l => l.dr }, { h: 'Credit', f: l => l.cr ? amt(l.cr) : '', r: 1, sum: 1, v: l => l.cr }], v.lines) + '</div>').join('') };
+      // eKisti: দিনভিত্তিক লেজার সারাংশ — Credit Voucher = নগদে যা এসেছে (কোন খাত থেকে), Debit Voucher = নগদে যা গেছে
+      const cr = mode === 'cv'; const agg = {};
+      vs.forEach(v => {
+        const cashNet = r2(sum(v.lines.filter(l => cashCodes.includes(l.gl)), l => num(l.dr) - num(l.cr))); if (cr ? cashNet <= 0 : cashNet >= 0) return;
+        const net = {}; v.lines.filter(l => !cashCodes.includes(l.gl)).forEach(l => { net[l.gl] = r2((net[l.gl] || 0) + num(l.cr) - num(l.dr)); });
+        Object.keys(net).filter(c => c.startsWith('113')).forEach(c => { const lc = '112' + c.slice(3); net[lc] = r2((net[lc] || 0) + net[c]); delete net[c]; }); // মুনাফা রিসিভেবল ঋণের সাথে মিলিয়ে শুধু আসল
+        Object.entries(net).forEach(([gl, x]) => { const a = cr ? x : -x; if (a > 0.001) { const k = v.date + '|' + gl; agg[k] = r2((agg[k] || 0) + a); } });
+      });
+      const dates = [...new Set(Object.keys(agg).map(k => k.split('|')[0]))].sort(); let sl = 0, tot = 0;
+      const body = dates.map(d => { const rows = Object.entries(agg).filter(([k]) => k.startsWith(d + '|')).map(([k, a]) => ({ gl: k.split('|')[1], a })).sort((x, y) => ((lm[x.gl] || {}).name || '').localeCompare((lm[y.gl] || {}).name || '')); const dt = sum(rows, r => r.a); tot += dt;
+        return rows.map(r => `<tr><td class="c">${++sl}</td><td class="c">${fmtD(d)}</td><td>${esc((lm[r.gl] || {}).name || r.gl)}</td><td class="r">${amt(r.a)}</td></tr>`).join('') + `<tr style="background:#f1f5f9;font-weight:600"><td colspan="3" class="r">Date Total (${fmtD(d)}) :</td><td class="r">${amt(dt)}</td></tr>`; }).join('');
+      const br = await Data.branch(f.branch); const now = new Date();
+      const html = `<div style="text-align:center;margin:4px 0 8px"><div style="font-size:20px;font-weight:800;letter-spacing:1px;border:2px solid #1e293b;display:inline-block;padding:3px 18px;border-radius:4px">${cr ? 'CREDIT VOUCHER' : 'DEBIT VOUCHER'}</div></div>
+        <div class="ig"><p><b>Duration : </b>${fmtD(f.from)} - ${fmtD(f.upto)}</p><p><b>Branch Name : </b>${esc((br || {}).name || '')}</p><p><b>Branch Address : </b>${esc((br || {}).address || '')}</p><p><b>Print Date : </b>${fmtD(ymd(now))} ${pad(now.getHours(), 2)}:${pad(now.getMinutes(), 2)}</p></div>
+        <table><thead><tr><th style="width:8%">ক্রমিক নং</th><th style="width:18%">Voucher Date</th><th style="width:54%;text-align:left">Account Name</th><th style="width:20%" class="r">${cr ? 'Credit' : 'Debit'}</th></tr></thead><tbody>${body || '<tr><td colspan="4" class="c">কোনো লেনদেন নেই</td></tr>'}</tbody>
+        <tfoot><tr><td colspan="3" class="r"><b>Total :</b></td><td class="r"><b>${amt(tot)}</b></td></tr></tfoot></table>
+        <p style="margin-top:8px"><b>Total (In Taka): </b>${esc(takaWords(tot))}</p>`;
+      return { title: cr ? 'Credit Voucher' : 'Debit Voucher', info: [], html };
     }
     const ob = await GLX.before(bs, f.from);
     let cash = sum(cashCodes.filter(c => !isBankGl(c)), c => GLX.nat(c, ob[c])), bank = sum(cashCodes.filter(isBankGl), c => GLX.nat(c, ob[c]));

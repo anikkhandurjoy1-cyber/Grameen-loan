@@ -280,3 +280,13 @@ table tfoot td{background:#E7F0EC;color:var(--pine)}
 #print-ov .pov-bar{flex:none}
 @media (max-width:767px){#print-ov .pov-bar{font-size:13px;padding:6px 8px}#print-ov .pov-bar .btn{padding:5px 8px;font-size:12.5px}}
 @media (max-width:767px){.main{padding-top:12px!important}.page-title{margin-bottom:10px}}
+/* eKisti এর মত ডে ক্লোজ কার্ড */
+.dc-card{max-width:720px}
+.dc-head{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:-4px -4px 12px;background:#f1f5fb;border-bottom:1px solid #e2e8f0;border-radius:10px 10px 0 0;color:#1e4f8f;font-size:18px;letter-spacing:.3px}
+.dc-ic{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:#3b6db0;color:#fff;font-size:18px}
+.dc-box{border:1px solid #e2e8f0;border-radius:10px;padding:12px 18px;margin:12px 0 0}
+.dc-box small{display:block;color:#64748b;font-size:13px}.dc-box b{font-size:22px;color:#0f172a}
+.dc-cur{background:#f1f5fb}.dc-next{background:#ecf7f0}
+.dc-arrow{text-align:center;color:#2b5aa0;font-size:22px;font-weight:700;margin:6px 0 -6px}
+.dc-cash{margin-top:12px}.dc-note{color:#64748b;margin:14px 0 10px}
+.dc-btn{background:#2f63ad!important;border-color:#2f63ad!important;font-size:16px;padding:10px 20px}
