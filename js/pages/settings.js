@@ -313,9 +313,11 @@ const DayClose = {
   // ক্যাশবুকের মতই হিসাব: সব নগদ লেজার (Cash In Hand ইত্যাদি) — আগের ব্যালেন্স, আজ গ্রহণ, আজ প্রদান, দিন শেষের ব্যালেন্স
   async cash(branch, date) {
     const lm = await Data.ledgerMap(); const codes = Object.keys(lm).filter(c => c.startsWith('1111') && lm[c].leaf); // শুধু হাতে নগদ (ব্যাংক বাদ)
-    const [bef, day] = await Promise.all([GLX.before([branch], date), GLX.range([branch], date, date)]);
+    const [bef, vs] = await Promise.all([GLX.before([branch], date), Data.vouchers(branch, date, date)]);
     const sumOf = (m, k) => r2(sum(codes, c => num((m[c] || {})[k])));
-    const open = r2(sumOf(bef, 'dr') - sumOf(bef, 'cr')), rc = sumOf(day, 'dr'), py = sumOf(day, 'cr');
+    // আজকের গ্রহণ/প্রদান — ক্যাশবুকের মতই পোস্টেড ভাউচার থেকে (তাই ক্যাশবুক আর দিন শেষ সবসময় মিলবে)
+    let rc = 0, py = 0; (vs || []).forEach(v => { if (v.status !== 'posted') return; (v.lines || []).forEach(l => { if (codes.includes(String(l.gl))) { rc += num(l.dr); py += num(l.cr); } }); });
+    rc = r2(rc); py = r2(py); const open = r2(sumOf(bef, 'dr') - sumOf(bef, 'cr'));
     return { open, rc, py, close: r2(open + rc - py), net: r2(rc - py) };
   },
   async cashBox(el) {
