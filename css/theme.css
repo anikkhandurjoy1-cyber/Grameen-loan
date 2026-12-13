@@ -294,6 +294,6 @@ table tfoot td{background:#E7F0EC;color:var(--pine)}
 @media (max-width:767px){
   .hdr-info{flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;cursor:pointer;gap:0!important}
   .hdr-info #hdrBranch{display:block!important;order:2;font-size:11.5px;font-weight:600;color:#fff;opacity:.92;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
-  .hdr-info #hdrBranch::after{content:' ▾ পরিবর্তন';color:#F5A623;font-weight:700}
+  .hdr-info #hdrBranch::before{content:'🔄 ';font-size:11px}
   #hdrDate{line-height:1.15}
 }
