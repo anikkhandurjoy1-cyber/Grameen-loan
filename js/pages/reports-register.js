@@ -92,9 +92,11 @@ ReportPage({
     const accs = (await accDocs(f, 'dep', f.dtype ? [f.dtype] : rd)).filter(a => a.status !== 'closed' || a.closeDate >= f.from);
     const got = {}; (await R.txns(f, f.from, f.upto)).filter(t => t.kind === 'dep' && t.dc === 'C' && t.tt !== 'PROFIT_POST').forEach(t => got[t.accNo] = (got[t.accNo] || 0) + num(t.amount));
     const mb = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
-    const rows = accs.map(a => { const n = num(a.months) || (REF.DEP[a.type] || {}).n || 0; const due = Math.max(0, Math.min(n, mb(a.openDate, f.upto) + 1) - Math.max(0, mb(a.openDate, f.from))); const target = r2(due * num(a.instAmount)); const g = got[a.accNo] || 0; return { ...a, target, got: g, od: Math.max(0, r2(target - g)) }; }).sort((x, y) => (x.samity + x.accNo).localeCompare(y.samity + y.accNo));
+    // eKisti: শুধু এই সময়ের মধ্যে যেসব কিস্তির তারিখ পড়ে (খোলার তারিখের দিন ধরে প্রতি মাসে) — দৈনিক দেখলে শুধু সেই দিনের কিস্তি
+    const dueIn = (a, n) => { if (!a.openDate || !n) return 0; let c = 0; const [y, m, d] = a.openDate.split('-').map(Number); for (let k = 0; k < n; k++) { const mm = m - 1 + k; const yy = y + Math.floor(mm / 12), mo = mm % 12; const last = new Date(yy, mo + 1, 0).getDate(); const dt = yy + '-' + pad(mo + 1, 2) + '-' + pad(Math.min(d, last), 2); if (dt > f.upto) break; if (dt >= f.from) c++; } return c; };
+    const rows = accs.map(a => { const n = num(a.months) || (REF.DEP[a.type] || {}).n || 0; const due = dueIn(a, n); const target = r2(due * num(a.instAmount)); const g = got[a.accNo] || 0; return { ...a, target, got: g, od: Math.max(0, r2(target - g)) }; }).filter(a => a.target > 0 || a.got > 0).sort((x, y) => (x.samity + x.accNo).localeCompare(y.samity + y.accNo));
     const A = 'Account Details';
-    return { title: 'DPS Target VS Collection', html: UI.table([SL, ...memCols(mem), ...samCols(sm), { g: A, h: 'Account Type', f: a => typeShort('dep', a.type) }, { g: A, h: 'Account ID', f: a => a.accNo }, { g: A, h: 'Inst Amount', f: a => n2(a.instAmount), r: 1 }, { g: A, h: 'Target', f: a => n2(a.target), r: 1, sum: 1, v: a => a.target }, { g: A, h: 'Collection', f: a => n2(a.got), r: 1, sum: 1, v: a => a.got }, { g: A, h: 'Overdue', f: a => n2(a.od), r: 1, sum: 1, v: a => a.od }], rows) };
+    return { title: 'DPS Target VS Collection', html: UI.table([SL, ...memCols(mem), ...samCols(sm), { g: A, h: 'Account Type', f: a => typeShort('dep', a.type) }, { g: A, h: 'Account ID', f: a => a.accNo }, { g: A, h: 'Inst Amount', f: a => n2(a.instAmount), r: 1 }, { g: A, h: 'Target', f: a => n2(a.target), r: 1, sum: 1, v: a => a.target }, { g: A, h: 'Collection', f: a => n2(a.got), r: 1, sum: 1, v: a => a.got }, { g: A, h: 'Overdue', f: a => a.od > 0.001 ? `<b style="color:#dc2626">${n2(a.od)}</b>` : n2(a.od), r: 1, sum: 1, v: a => a.od }], rows) };
   },
 });
 
@@ -289,7 +291,8 @@ ReportPage({
   filters: [F.branch, F.btype, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, F.samity, F.employee, { ...R.GROUP, opts: [['center', 'Center'], ['member', 'Member'], ['branch', 'Branch'], ['employee', 'Employee']] }, { k: 'sc', l: 'Service Charge', t: 'select', opts: [['with', 'With Service Charge'], ['without', 'Without Service Charge']] }],
   buttons: [['🖨️ অগ্রগতি বিশ্লেষণ প্রিন্ট', 'analysis']],
   run: async (f, mode) => {
-    const grp = f.grp || 'center'; const { rows, lab } = await perfRows(f, grp); PPSub.f = { ...f };
+    const grp = f.grp || 'center'; const { rows: rows0, lab } = await perfRows(f, grp); PPSub.f = { ...f };
+    const rows = rows0.filter(r => (r.k && r.k !== '—') || r.b0.mem.size || r.b1.mem.size || r.b0.lb || r.b1.lb || r.rcv || r.da); // খালি লাইন বাদ
     const sm = grp === 'center' ? await R.sams(f.branch) : null; const mem = grp === 'member' ? await Data.memberIdx(f.branch) : null;
     const code = r => r.k === '—' ? '—' : grp === 'center' ? esc(String(r.k).slice(-4)) : grp === 'member' ? esc(r.k) : esc(String(r.k));
     const nm = r => r.k === '—' ? '—' : grp === 'center' ? esc((sm[r.k] || {}).name || '') : grp === 'member' ? R.name(mem, r.k) : lab(r.k).replace(/^\S+ - /, '');

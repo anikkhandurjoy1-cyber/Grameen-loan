@@ -14,7 +14,7 @@ function salLive(el, rows) {
   $$('.sal', el).forEach(i => i.addEventListener('input', () => { salRead(el, rows); upd(i.dataset.e); }));
 }
 const DEPTS = ['', 'Administration', 'Accounts', 'Field', 'Management', 'Others'];
-async function salEmployees(f) { return (await Data.employees(f.branch)).filter(e => e.status !== 'inactive' && (!f.dept || e.department === f.dept) && (!f.employee || e.empId === f.employee)); }
+async function salEmployees(f) { if (!f.branch) fail('শাখা বাছাই করুন — শুধু সেই শাখার কর্মচারী আসবে'); return (await Data.employees(f.branch)).filter(e => e.status !== 'inactive' && (!f.dept || e.department === f.dept) && (!f.employee || e.empId === f.employee)); }
 
 App.page('salSetup', {
   title: 'কর্মচারী বেতন সেটআপ', icon: '💼',
