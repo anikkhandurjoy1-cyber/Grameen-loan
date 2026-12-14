@@ -115,6 +115,9 @@ const balCols = (Dep, Loan, Mem, labels) => [
   { g: Loan, h: labels[6], f: r => n2(r.term), r: 1, sum: 1, v: r => r.term }, { g: Loan, h: labels[7], f: r => n2(r.single), r: 1, sum: 1, v: r => r.single }, { g: Loan, h: labels[8], f: r => n2(r.loan), r: 1, sum: 1, v: r => r.loan },
   { g: Mem, h: labels[9], f: r => n2(r.plus), r: 1, sum: 1, v: r => r.plus }, { g: Mem, h: labels[10], f: r => n2(r.minus), r: 1, sum: 1, v: r => r.minus }];
 const BN_LBL = ['সিকিউরিটি', 'সাধারণ', 'শেয়ার', 'ডিপিএস', 'এফডিআর', 'মোট', 'মেয়াদী', 'চলমান', 'মোট', 'প্লাস', 'মাইনাস'];
+// eKisti (সমিতি ব্যালেন্স): প্লাস/মাইনাস ০ হলে '0', মোট লাইনে প্লাস/মাইনাস = মোট সঞ্চয় − মোট ঋণ (নিট)
+const netPM = cols => { const [p, m] = cols.slice(-2); const z = v => Math.abs(v) < 0.001 ? '0' : n2(v); const net = rows => r2(sum(rows, r => r.dep) - sum(rows, r => r.loan));
+  return [...cols.slice(0, -2), { ...p, f: r => z(r.plus), tot: rows => z(Math.max(0, net(rows))) }, { ...m, f: r => z(r.minus), tot: rows => z(Math.max(0, -net(rows))) }]; };
 const EN_LBL = ['Security', 'General', 'Share', 'DPS', 'FDR', 'Total', 'Term', 'Continuous', 'Total', 'Plus', 'Minus'];
 function groupSum(rows, keyFn) {
   const g = groupBy(rows, r => keyFn(r) || '—');
@@ -129,15 +132,15 @@ ReportPage({
   filters: [F.branch, F.samity, F.employee, F.member, { k: 'bt', l: 'Balance Report Type', t: 'select', opts: [['all', 'All'], ['loan', 'Loan Member Only'], ['sav', 'Saving Member Only'], ['exp', 'Expired Loan Member Only']] }, { ...F.date, l: 'Report Date' }],
   run: async f => {
     const c = await R.snaps(f, f.date); const en = await R.empName();
-    const rows = memberBalances(c.list, f.date).filter(r => f.bt === 'loan' ? r.loanCnt : f.bt === 'sav' ? !r.loanCnt : f.bt === 'exp' ? r.expired : true).sort((a, b) => a.samity.localeCompare(b.samity) || a.m.localeCompare(b.m));
+    const rows = memberBalances(c.list, f.date).filter(r => (Math.abs(r.dep) > 0.001 || Math.abs(r.loan) > 0.001) && (f.bt === 'loan' ? r.loanCnt : f.bt === 'sav' ? !r.loanCnt : f.bt === 'exp' ? r.expired : true)).sort((a, b) => a.m.localeCompare(b.m)); // eKisti: শুধু ব্যালেন্স আছে এমন সদস্য, সদস্য আইডি অনুযায়ী
     return { title: 'Member Balance Report', html: UI.table([SL, { g: 'সমিতি ডিটেল', h: 'কোড', f: r => shortSam(c.sm, r.samity) }, { g: 'সমিতি ডিটেল', h: 'নাম', f: r => esc((c.sm[r.samity] || {}).name || '') }, { g: 'সমিতি ডিটেল', h: 'আফিসার', f: r => officer(en, c.fo(r.samity)) }, { g: 'সদস্য ডিটেল', h: 'আইডি', f: r => r.m }, { g: 'সদস্য ডিটেল', h: 'নাম', f: r => R.name(c.mem, r.m) },
-      ...balCols('সঞ্চয়', 'লোন', 'সদস্য ব্যালেন্স', ['সিকিউরিটি', 'সাধারন', 'শেয়ার', 'ডি পি এস', 'এফ ডি আর', 'মোট', 'মেয়াদী', 'এককালীন', 'মোট', 'প্লাস', 'মাইনাস'])], rows) };
+      ...balCols('সঞ্চয়', 'লোন', 'সদস্য ব্যালেন্স', ['সিকিউরিটি', 'সাধারন', 'শেয়ার', 'ডি পি এস', 'এফ ডি আর', 'মোট', 'মেয়াদী', 'এককালীন', 'মোট', 'প্লাস', 'মাইনাস'])], rows, { totalLabel: 'মোট :' }) };
   },
 });
 ReportPage({
   id: 'rptSamityBalance', title: 'সমিতি ব্যালেন্স রিপোর্ট', landscape: true, filters: [F.branch, F.samity, F.employee, { ...F.date, l: 'Report Date' }],
   run: async f => { const c = await R.snaps(f, f.date); const en = await R.empName(); const rows = groupSum(memberBalances(c.list, f.date), r => r.samity);
-    return { title: 'Samity Wise Outstanding Balance Report', html: UI.table([SL, { g: 'সমিতি ডিটেল', h: 'কোড', f: r => shortSam(c.sm, r.k) }, { g: 'সমিতি ডিটেল', h: 'নাম', f: r => esc((c.sm[r.k] || {}).name || '') }, { g: 'সমিতি ডিটেল', h: 'অফিসার', f: r => officer(en, c.fo(r.k)) }, ...balCols('ডিপোজিট', 'লোন', 'সদস্য ব্যালেন্স', BN_LBL)], rows) }; },
+    return { title: 'Samity Wise Outstanding Balance Report', html: UI.table([SL, { g: 'সমিতি ডিটেল', h: 'কোড', f: r => shortSam(c.sm, r.k) }, { g: 'সমিতি ডিটেল', h: 'নাম', f: r => esc((c.sm[r.k] || {}).name || '') }, { g: 'সমিতি ডিটেল', h: 'অফিসার', f: r => officer(en, c.fo(r.k)) }, ...netPM(balCols('ডিপোজিট', 'লোন', 'সদস্য ব্যালেন্স', BN_LBL))], rows, { totalLabel: 'মোট :' }) }; },
 });
 ReportPage({
   id: 'rptEmpBalance', title: 'ফিল্ড অফিসার ভিত্তিক ব্যালেন্স', landscape: true, filters: [F.branch, F.employee, { ...F.date, l: 'Report Date' }],

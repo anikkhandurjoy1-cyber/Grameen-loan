@@ -103,8 +103,14 @@ Object.assign(R, {
       const g = got[s.accNo] || { a: 0, p: 0, pr: 0, pen: 0, dates: {} };
       const expired = stO.expired || (l.expDate && l.expDate < from);
       // eKisti: আদায় আগে এই সময়ের কিস্তিতে (Todays Recover), বাকি থাকলে আগের বকেয়ায় (Due Recover), তারপর অগ্রিম
-      const regRec = expired ? 0 : Math.min(g.a, due); const dueRec = expired ? 0 : Math.min(g.a - regRec, stO.asonDue);
-      return { s, l, st, open: o ? num(o.b) : 0, receivable: Math.min(due, stO.outstanding || st.outstanding + g.a), got: g, due: r2(dueRec), reg: r2(regRec), adv: expired ? 0 : r2(Math.max(0, g.a - dueRec - regRec)), exp: expired ? r2(g.a) : 0, odOpen: stO.asonDue, expired };
+      // eKisti: আগের অগ্রিম থাকলে এই সময়ের আদায়যোগ্য থেকে বাদ (যেমন কিস্তি ২৩০, আগের অগ্রিম ২০০ → আদায়যোগ্য ৩০), বাকি ঋণের বেশি না
+      const cumB = r2(sum(Loan.schedule(l).filter(x => x.date < from), x => x.amount));
+      const paidB = o ? r2(num(s.tr) - num(o.b)) : 0;
+      const advB = Math.max(0, r2(paidB - cumB)), arrB = o ? Math.max(0, r2(cumB - paidB)) : 0;
+      const outB = o ? num(o.b) : r2(st.outstanding + g.a);
+      const receivable = expired ? 0 : Math.max(0, r2(Math.min(due - advB, outB)));
+      const regRec = expired ? 0 : Math.min(g.a, receivable); const dueRec = expired ? 0 : Math.min(r2(g.a - regRec), arrB);
+      return { s, l, st, open: o ? num(o.b) : 0, receivable, got: g, due: r2(dueRec), reg: r2(regRec), adv: expired ? 0 : r2(Math.max(0, g.a - dueRec - regRec)), exp: expired ? r2(g.a) : 0, odOpen: stO.asonDue, expired, todDue: r2(Math.max(0, receivable - regRec)) };
     });
     return { rows, mem: close.mem, sm: close.sm, fo: close.fo };
   },
@@ -335,7 +341,7 @@ function collDetailsBlock(ts, fees, mem, sm, en, samCode) {
   const ek1 = v => num(v).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
   const pt = t => { const o = t.on; const d = !o ? null : o.toDate ? o.toDate() : o.seconds ? new Date(o.seconds * 1000) : new Date(o); if (!d || isNaN(d)) return fmtD(t.date); const h = d.getHours(); return fmtD(ymd(d)) + ': ' + pad(h % 12 || 12, 2) + ':' + pad(d.getMinutes(), 2) + ':' + pad(d.getSeconds(), 2) + ' ' + (h < 12 ? 'AM' : 'PM'); };
   rows.forEach(t => t._k = fmtD(t.date) + '|' + pt(t)); rows.sort((a, b) => a._k < b._k ? -1 : a._k > b._k ? 1 : 0);
-  const det = t => t._fee ? ({ admission: 'Admission fee for : ', closing: 'Closing fee for : ', form: 'Loan form fee for : ', insurance: 'Loan application fee for : ', document: 'Document fee for : ' }[t.k] || 'Passbook fee for : ') + (t.memberId || '') + ' ' + R.name(mem, t.memberId) : t.kind === 'loan' ? (t.dc === 'C' ? 'Loan Installment Receive ' : 'Loan Disbursement ') + (t.memberId || '') + ' ' + (t.accNo || '') : t.dc === 'C' ? 'Deposit Inst Receive ' + (t.memberId || '') + (BUCKET(t.kind, t.type) === 'DPS' && t.accNo ? ' ' + t.accNo : '') : 'Payment Deposit ID ' + (t.accNo || '');
+  const det = t => t._fee ? ({ admission: 'Admission fee for : ', closing: 'Closing fee for : ', form: 'Loan form fee for : ', insurance: 'Loan application fee for : ', document: 'Document fee for : ' }[t.k] || 'Passbook fee for : ') + (t.memberId || '') + ' ' + R.name(mem, t.memberId) : t.kind === 'loan' ? (t.dc === 'C' ? 'Loan Installment Receive ' : 'Loan Disbursement ') + (t.memberId || '') + ' ' + (t.accNo || '') : t.dc === 'C' ? (BUCKET(t.kind, t.type) === 'DPS' ? 'Deposit Receive ' + (t.accNo || '') : 'Deposit Inst Receive ' + (t.memberId || '')) : 'Payment Deposit ID ' + (t.accNo || ''); // eKisti: ডিপিএস = Deposit Receive <হিসাব>
   return info + UI.table([SL, { h: 'Customer Name', f: t => (t.memberId || '') + ' - ' + R.name(mem, t.memberId) }, { h: 'Transaction Type', f: t => t._fee ? (FEE_CODE[t.k] || 'FEE') + '_FEE Fees Receive' : ttEn(t) }, { h: 'Date', f: t => fmtD(t.date) }, { h: 'Transaction Details', f: t => esc(det(t)) }, { h: 'Posting Time', f: pt }, { h: 'Receive', f: t => t.dc === 'C' ? ek1(num(t.amount) + num(t.penalty)) : '0', r: 1 }, { h: 'Payment', f: t => t.dc === 'D' ? ek1(t.amount) : '0', r: 1 }, { h: 'User ID', f: t => esc(t.byName || '') }], rows);
 }
 const collFilters = (extra = []) => [F.branch, F.samity, F.employee, F.member, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, ...extra, USER_F];
@@ -346,7 +352,8 @@ ReportPage({
     const [mem, sm, en, ts0, fees] = await Promise.all([Data.memberIdx(f.branch), R.sams(f.branch), R.empName(), R.txns(f, f.from, f.upto), R.fees(f, f.from, f.upto)]);
     const ts = ts0.filter(t => !R.isMig(t) && ['depRcv', 'depPay', 'loanRcv'].includes(R.cls(t)) && (f.trf !== 'no' || !R.isTrf(t)));
     const g = groupBy(ts, t => t.samity || '—'); const fg = groupBy(fees, x => x.samity || '—');
-    const keys = [...new Set([...Object.keys(g), ...Object.keys(fg)])].sort();
+    // eKisti: ফিল্ড অফিসার অনুযায়ী, তারপর সমিতি কোড অনুযায়ী
+    const keys = [...new Set([...Object.keys(g), ...Object.keys(fg)])].sort((a, b) => String((sm[a] || {}).foId || '~').localeCompare(String((sm[b] || {}).foId || '~')) || a.localeCompare(b));
     if (!keys.length) return { title: 'Collection Details Report', html: '<div class="mini">কোনো লেনদেন নেই</div>' };
     // সব সমিতির সর্বমোট হিসাব (শেষে)
     const rc = sum(ts, t => t.dc === 'C' ? num(t.amount) + num(t.penalty) : 0) + sum(fees, x => x.amount), py = sum(ts, t => t.dc === 'D' ? num(t.amount) : 0);

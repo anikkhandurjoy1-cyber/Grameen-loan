@@ -354,7 +354,7 @@ const UI = {
     let foot = '';
     if (cols.some(c => c.sum)) {
       let lead = 0; while (lead < cols.length && !cols[lead].sum) lead++;
-      foot = `<tfoot><tr>${lead ? `<td colspan="${lead}" class="r"><b>${opts.totalLabel || 'Total :'}</b></td>` : ''}${cols.slice(lead).map(c => `<td class="${c.r ? 'r' : ''}"><b>${c.sum ? (c.int ? sum(rows, r => num(c.v ? c.v(r) : c.f(r))) : amt(sum(rows, r => num(c.v ? c.v(r) : c.f(r))))) : ''}</b></td>`).join('')}</tr></tfoot>`;
+      foot = `<tfoot><tr>${lead ? `<td colspan="${lead}" class="r"><b>${opts.totalLabel || 'Total :'}</b></td>` : ''}${cols.slice(lead).map(c => `<td class="${c.r ? 'r' : ''}"><b>${c.tot ? c.tot(rows) : c.sum ? (c.int ? sum(rows, r => num(c.v ? c.v(r) : c.f(r))) : amt(sum(rows, r => num(c.v ? c.v(r) : c.f(r))))) : ''}</b></td>`).join('')}</tr></tfoot>`;
     }
     return `<div class="table-wrap"><table class="${opts.cls || ''}"><thead>${thead}</thead><tbody>${rows.length ? rows.map((r, ri) => `<tr${opts.rowCls ? ` class="${opts.rowCls(r) || ''}"` : ''}>${cols.map(c => { const v = c.sl ? ri + 1 : c.f(r); return `<td class="${c.r ? 'r' : c.sl ? 'c' : ''}">${v == null ? '' : v}</td>`; }).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length}" class="empty">${opts.empty || 'কোনো তথ্য নেই'}</td></tr>`}</tbody>${foot}</table></div>`;
   },
