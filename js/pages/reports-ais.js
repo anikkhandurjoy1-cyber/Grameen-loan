@@ -161,11 +161,12 @@ const prevYearEnd = d => (Number(d.slice(0, 4)) - 1) + '-12-31';
 const isCashGl = (lm, c) => c.startsWith('111') || (c[0] === '1' && (lm[c] || {}).cashBank);
 const isBankGl = c => c.startsWith('1112');
 // লেজার ট্রি (একাধিক কলাম): vals[i][code] = leaf মান → গ্রুপে রোলআপ
-async function treeMulti(valsList, prefixes, keepZero) {
+async function treeMulti(valsList, prefixes, keepZero, keep) {
   const ls = await Data.ledgers(); const byC = {}; ls.forEach(l => byC[l.code] = l);
   const tots = valsList.map(v => GLX.rollup(ls, v));
+  const kp = new Set(); (keep || []).forEach(c => { let x = c, d = 0; while (x && d < 10) { kp.add(x); x = byC[x] && byC[x].parent; d++; } }); // শূন্য হলেও দেখাতে হবে এমন লেজার (ও তার উপরের গ্রুপ)
   const depth = c => { let d = 0, p = byC[c] && byC[c].parent; while (p && d < 8) { d++; p = byC[p] && byC[p].parent; } return d; };
-  return ls.filter(l => prefixes.includes(l.code[0]) && (keepZero || tots.some(t => r2(t[l.code] || 0) !== 0))).map(l => ({ code: l.code, name: l.name, leaf: l.leaf, depth: depth(l.code), vals: tots.map(t => r2(t[l.code] || 0)) }));
+  return ls.filter(l => prefixes.includes(l.code[0]) && (keepZero || kp.has(l.code) || tots.some(t => r2(t[l.code] || 0) !== 0))).map(l => ({ code: l.code, name: l.name, leaf: l.leaf, depth: depth(l.code), vals: tots.map(t => r2(t[l.code] || 0)) }));
 }
 const natMap = (bal, pre) => { const o = {}; Object.entries(bal).forEach(([c, x]) => { if (pre.includes(c[0])) o[c] = GLX.nat(c, x); }); return o; };
 const rawMap = (bal, key) => { const o = {}; Object.entries(bal).forEach(([c, x]) => o[c] = num(x[key])); return o; };
@@ -266,7 +267,7 @@ async function recPayStatement(f, periods, heads) {
   const lm = await Data.ledgerMap();
   const cashLeaf = o => Object.keys(o).sort().map(c => ({ code: c, name: (lm[c] || {}).name || c, leaf: true, depth: 1, vals: P.map(p => num((o === P[0].open ? p.open : p.close)[c])) }));
   const openRows = cashLeaf(P[0].open), closeRows = cashLeaf(P[0].close);
-  const rcRows = await treeMulti(P.map(p => p.rc), ['1', '2', '3', '4']), pyRows = await treeMulti(P.map(p => p.py), ['1', '2', '3', '4']);
+  const rcRows = await treeMulti(P.map(p => p.rc), ['1', '2', '3', '4']), pyRows = await treeMulti(P.map(p => p.py), ['1', '2', '3', '4'], false, [...new Set(P.flatMap(p => Object.keys(p.rc).filter(c => /^[12]/.test(c) && num(p.rc[c]))))]); // eKisti: প্রাপ্তির সম্পদ/দায় লেজার প্রদানের পাশেও ০ দিয়ে
   const NF = v => r2(v) < 0 ? '-' + amt(-v) : amt(v);
   const hdr = (t) => ({ code: '', name: t, leaf: false, depth: 0, vals: P.map(() => 0), hdr: 1 });
   const L = [...(openRows.length ? [hdr('OPENING'), ...openRows] : []), ...rcRows], Rr = [...pyRows, ...(closeRows.length ? [hdr('CLOSING'), ...closeRows] : [])];
