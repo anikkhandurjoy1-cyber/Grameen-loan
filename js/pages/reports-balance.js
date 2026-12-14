@@ -25,9 +25,9 @@ ReportPage({
     accs.sort((x, y) => ORD(x) - ORD(y) || String(x.openDate || '').localeCompare(String(y.openDate || '')) || String(x.accNo).localeCompare(String(y.accNo)));
     const from = f.alld === 'no' ? f.from : '2000-01-01', upto = f.alld === 'no' ? f.upto : '2999-12-31';
     const sam = await Data.samity(m.samity);
-    let html = `<h4 style="margin:4px 0">Member Details</h4>` + UI.info([['Member ID', esc(m.memberId)], ['Member Name', esc(m.name)], ['Father Name', esc(m.father || m.spouse || '')], ['Phone Number', esc(m.mobile || '')], ['Samity Name', esc((m.samity || '').slice(-4) + '-' + ((sam || {}).name || ''))], ['Present Address', esc(m.presentAddr || '')], ['Permanent Address', esc(m.permAddr || '')], ['Admission Date', fmtD(m.joinDate)]]);
+    let html = `<h4 class="pb-h">Member Details</h4>` + UI.info([['Member ID', esc(m.memberId)], ['Member Name', esc(m.name)], ['Father Name', esc(m.father || m.spouse || '')], ['Phone Number', esc(m.mobile || '')], ['Samity Name', esc((m.samity || '').slice(-4) + '-' + ((sam || {}).name || '').replace(/\s+/g, ' ').replace(/\(\s*/g, '( ').replace(/\s*\)/g, ' )'))], ['Present Address', esc(m.presentAddr || '')], ['Permanent Address', esc(m.permAddr || '')], ['Admission Date', fmtD(m.joinDate)]]);
     html += (await Promise.all(accs.map(a => passbookAccHTML(a.accNo, from, upto)))).join(''); // সমান্তরালে
-    return { title: 'Member Passbook', info: [], noSig: true, html };
+    return { title: 'Member Passbook', info: [], noSig: true, addr: true, html };
   },
 });
 
@@ -50,18 +50,21 @@ async function passbookLoanHTML(a, rows) {
     } else recs.push({ date: t.date, amt: v, pen: num(t.penalty), by: t.byName || '' });
   });
   recs.sort((x, y) => (x.date || '').localeCompare(y.date || ''));
-  const lim = today(); let ri = 0, arrears = 0, adv = 0, asof = 0; const out = [];
-  for (let i = 0; i < sch.length; i++) {
-    const sd = sch[i], last = i === sch.length - 1; const mine = [];
-    while (ri < recs.length && (recs[ri].date <= sd.date || last)) mine.push(recs[ri++]);
-    if (sd.date > lim && !mine.length) break;
-    const inst = num(sd.amount), instCol = r2(arrears + inst);
+  // eKisti: কিস্তির তারিখ + আদায়ের তারিখ — আলাদা দিনে আদায় হলে আলাদা লাইন (Installment কলামে তখন শুধু বকেয়া)
+  const lim = today(); let arrears = 0, adv = 0, asof = 0; const out = [];
+  const sIdx = {}; sch.forEach((s, i) => { sIdx[s.date] = i; });
+  const rBy = {}; recs.forEach(x => { (rBy[x.date] = rBy[x.date] || []).push(x); });
+  const dates = [...new Set([...sch.map(s => s.date), ...recs.map(x => x.date)])].sort();
+  for (const d of dates) {
+    const isS = sIdx[d] != null, mine = rBy[d] || [];
+    if (d > lim && !mine.length) break;
+    const inst = isS ? num(sch[sIdx[d]].amount) : 0, instCol = r2(arrears + inst);
     const used = Math.min(adv, inst); adv = r2(adv - used); const need = r2(inst - used);
     const recv = r2(sum(mine, x => x.amt)), ch = r2(sum(mine, x => x.pen));
     const tod = r2(Math.min(recv, need)); let rem = r2(recv - tod);
     const dueP = r2(Math.min(rem, arrears)); arrears = r2(arrears - dueP); rem = r2(rem - dueP);
     adv = r2(adv + rem); arrears = r2(arrears + need - tod); asof = r2(asof + recv);
-    out.push({ date: sd.date, inst: instCol, ich: 0, tot: recv, ch, due: dueP, tod, adv, asof, by: mine.length ? mine[mine.length - 1].by : '', tdue: arrears, bal: r2(tr - asof) });
+    out.push({ date: d, inst: instCol, ich: 0, tot: recv, ch, due: dueP, tod, adv, asof, by: mine.length ? mine[mine.length - 1].by : '', tdue: arrears, bal: r2(tr - asof), paidOk: !(instCol > 0.001 && recv < instCol - 0.001 && arrears > 0.001) });
   }
   const paid = r2(sum(recs, x => x.amt));
   const lsn = (await Data.accountsOf(a.branch || App.branch, a.memberId, 'loan')).sort((x, y) => (x.openDate || '').localeCompare(y.openDate || '')).findIndex(x => x.accNo === a.accNo) + 1;
@@ -73,7 +76,7 @@ async function passbookLoanHTML(a, rows) {
     ['Down Payment', amt(a.downPay || 0)], ['Total Waiver', amt(sum(waive, t => -num(t.delta)))], ['Principal Waiver', amt(sum(waive, t => num(t.principal)))], ['Profit Waiver', amt(sum(waive, t => num(t.profit)))],
     ['Total Penalty', amt(pen)], ['Penalty Waiver', amt(0)], ['Penalty Payment', amt(pen)], ['Penalty Due', num(a.penDue) > 0 ? `<b style="color:#dc2626">${amt(num(a.penDue))}</b>` : amt(0)]];
   const th = `<thead><tr><th rowspan="2">ক্রমিক নং</th><th rowspan="2">Date</th><th colspan="2">Installment Due</th><th colspan="7">Receive</th><th rowspan="2">Todays Due</th><th rowspan="2">Loan Balance</th></tr><tr><th>Installment</th><th>Charge</th><th>Total</th><th>Charge</th><th>Due</th><th>Todays</th><th>Advance</th><th>As Of Total</th><th>Posted By</th></tr></thead>`;
-  const tb = out.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="c">${fmtD(r.date)}</td><td class="r">${r.inst > r.ich + 0.001 && r.tod + r.due < r.inst - 0.001 ? `<span style="color:#dc2626">${amt(r.inst)}</span>` : amt(r.inst)}</td><td class="r">${amt(r.ich)}</td><td class="r">${amt(r.tot)}</td><td class="r">${amt(r.ch)}</td><td class="r">${amt(r.due)}</td><td class="r">${amt(r.tod)}</td><td class="r">${amt(r.adv)}</td><td class="r">${amt(r.asof)}</td><td class="c">${esc(r.by)}</td><td class="r">${r.tdue > 0.001 ? `<b style="color:#dc2626">${amt(r.tdue)}</b>` : amt(r.tdue)}</td><td class="r">${amt(r.bal)}</td></tr>`).join('');
+  const tb = out.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="c">${fmtD(r.date)}</td><td class="r">${!r.paidOk ? `<span style="color:#dc2626">${amt(r.inst)}</span>` : amt(r.inst)}</td><td class="r">${amt(r.ich)}</td><td class="r">${amt(r.tot)}</td><td class="r">${amt(r.ch)}</td><td class="r">${amt(r.due)}</td><td class="r">${amt(r.tod)}</td><td class="r">${amt(r.adv)}</td><td class="r">${amt(r.asof)}</td><td class="c">${esc(r.by)}</td><td class="r">${r.tdue > 0.001 ? `<b style="color:#dc2626">${amt(r.tdue)}</b>` : amt(r.tdue)}</td><td class="r">${amt(r.bal)}</td></tr>`).join('');
   const tT = sum(out, r => r.tot), tD = sum(out, r => r.due), tTod = sum(out, r => r.tod);
   const ft = `<tfoot><tr><td colspan="3"><b>Total :</b></td><td class="r"><b>${amt(0)}</b></td><td class="r"><b>${amt(tT)}</b></td><td class="r"><b>${amt(sum(out, r => r.ch))}</b></td><td class="r"><b>${amt(tD)}</b></td><td class="r"><b>${amt(tTod)}</b></td><td class="r"><b>${amt(r2(tT - tD - tTod))}</b></td></tr></tfoot>`;
   return `<div class="pb-acc" style="margin-top:14px"><h4 style="margin:8px 0 4px;text-align:center">Loan Details [ Account : ${esc(a.accNo)} ]</h4>${UI.info(info)}<h4 style="margin:8px 0 4px;text-align:center">Installment Details</h4></div><div class="tbl-wrap"><table>${th}<tbody>${tb}</tbody>${ft}</table></div>`;
@@ -89,7 +92,7 @@ async function passbookAccHTML(accNo, from, upto) {
   const com = t => t.open ? 'Opening Balance' : t.hist ? esc(t.narration) : t.delta > 0 ? (a.kind === 'share' ? 'Share Receive ' : 'Deposit Inst Receive ') + esc(a.memberId || '') : 'Payment Deposit ID ' + esc(a.accNo) + (t.narration && !/^(member|sheet)$/.test(t.narration) ? ' ' + esc(t.narration) : '');
   const info = isLoan
     ? [['Account Type', esc(typeFull(a.kind, a.type))], ['Open Date', fmtD(a.openDate)], ['Loan Amount', amt(a.principal)], ['Total Repay', amt(a.totalRepay)], ['Account Number', esc(a.accNo)], ['Installment', amt(a.instAmount) + ' × ' + (a.n || '') + ' (' + (FREQ_EN[a.freq] || a.freq || '') + ')'], ['Outstanding', amt(a.balance)], ['Last Transaction Date', last ? fmtD(last.date) : ''], ['Profit Rate', n2(a.rate)], ['Expire Date', fmtD(a.expDate)], ['Closing Date', fmtD(a.closeDate)]]
-    : [['Account Type', esc(a.kind === 'share' ? 'Share Account' : typeFull(a.kind, a.type).replace(/^\w+ - /, ''))], ['Open Date', fmtD(a.openDate)], ['Account Balance', amt(a.balance)], ['Last Transaction Date', last ? fmtD(last.date) : ''], ['Account Number', esc(a.accNo)], ['Profit Rate', n2(a.rate)], ['Maturity Date', fmtD(a.maturityDate)], ['Closing Date', fmtD(a.closeDate)]];
+    : [['Account Type', esc(a.kind === 'share' ? 'Share Account' : typeFull(a.kind, a.type).replace(/^\w+ - /, ''))], ['Open Date', fmtD(a.openDate)], ['Account Balance', amt(a.balance)], ['Last Transaction Date', last ? fmtD(last.date) : ''], ['Account Number', esc(a.accNo)], ['Profit Rate', n2(a.rate)], ['Maturity Date', fmtD(a.maturityDate)], ['Closing Date', fmtD(a.closeDate)], ...(num(a.instAmount) > 0 && a.kind !== 'share' ? [['Installment Amount', amt(a.instAmount)]] : [])];
   const cols = [SL, { h: 'Date', f: t => fmtD(t.date) }, { h: 'Comments', f: com },
     { h: isLoan ? 'Installment Amount' : 'Deposit Amount', f: t => t.open ? '0.00' : dep(t) ? amt(Math.abs(t.delta)) : '0.00', r: 1, v: t => dep(t) ? Math.abs(t.delta) : 0 },
     { h: isLoan ? 'Disburse Amount' : 'Withdraw Amount', f: t => t.open ? '0.00' : !dep(t) ? amt(Math.abs(t.delta)) : '0.00', r: 1, v: t => !t.open && !dep(t) ? Math.abs(t.delta) : 0 },
