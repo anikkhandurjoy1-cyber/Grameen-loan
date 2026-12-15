@@ -331,7 +331,8 @@ ReportPage({
   id: 'rptBalanceSheet', title: 'ব্যালেন্স সীট', landscape: true, filters: [F.branch, F.btype, { ...F.date, l: 'Report Date' }], buttons: [['🖨️ Print All Branch', 'all']],
   run: async (f, mode) => {
     if (mode === 'all') f.btype = 'all';
-    const bs = await GLX.branchesFor(f); const vals = await Promise.all(BS_DATES(f.date).map(d => bsBal(bs, d)));
+    const bs = await GLX.branchesFor(f); const vals = (await Promise.all(BS_DATES(f.date).map(d => bsBal(bs, d)))).map(v => { // eKisti: ঋণের মুনাফা রিসিভেবল (113) ঋণের সাথে নিট — General Loan = শুধু আসল বাকি
+      const o = { ...v }; Object.keys(o).filter(c => c.startsWith('113')).forEach(c => { const lc = '112' + c.slice(3); o[lc] = r2(num(o[lc]) + num(o[c])); delete o[c]; }); return o; });
     const A = await treeMulti(vals, ['1']), Lb = await treeMulti(vals, ['2']);
     const tA = vals.map(v => sum(Object.entries(v).filter(([c]) => c[0] === '1'), ([, x]) => x)), tL = vals.map(v => sum(Object.entries(v).filter(([c]) => c[0] === '2'), ([, x]) => x));
     const cols = ['আজকের তারিখ', 'পূর্বের মাস', 'পূর্বের বছর'];
@@ -419,8 +420,10 @@ ReportPage({
 // ── ট্রায়াল ব্যালেন্স (Consolidated Trial Balance) ──
 async function tbRows(bs, from, upto) {
   const ob = await GLX.before(bs, from), pr = await GLX.range(bs, from, upto), cb = await GLX.upto(bs, upto);
-  const rows = await treeMulti([rawMap(ob, 'dr'), rawMap(ob, 'cr'), rawMap(pr, 'dr'), rawMap(pr, 'cr'), rawMap(cb, 'dr'), rawMap(cb, 'cr')], ['1', '2', '3', '4']);
-  return rows;
+  // eKisti: সব লেজার (শূন্যসহ) দেখায়; ঋণের মুনাফা রিসিভেবল (113) আলাদা গ্রুপ নেই — ঋণের সাথে নিট
+  const m113 = o => { Object.keys(o).filter(c => c.startsWith('113')).forEach(c => { const lc = '112' + c.slice(3); o[lc] = r2(num(o[lc]) + num(o[c])); delete o[c]; }); return o; };
+  const rows = await treeMulti([rawMap(ob, 'dr'), rawMap(ob, 'cr'), rawMap(pr, 'dr'), rawMap(pr, 'cr'), rawMap(cb, 'dr'), rawMap(cb, 'cr')].map(m113), ['1', '2', '3', '4'], true);
+  return rows.filter(r => !String(r.code).startsWith('113'));
 }
 ReportPage({
   id: 'rptTrialBalance', title: 'ট্রায়াল ব্যালেন্স', landscape: true, fromDefault: 'month', filters: [F.branch, F.btype, { ...F.from, req: 1 }, { ...F.upto, req: 1 }],
