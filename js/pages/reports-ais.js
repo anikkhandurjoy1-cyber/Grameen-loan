@@ -421,8 +421,9 @@ ReportPage({
 async function tbRows(bs, from, upto) {
   const ob = await GLX.before(bs, from), pr = await GLX.range(bs, from, upto), cb = await GLX.upto(bs, upto);
   // eKisti: সব লেজার (শূন্যসহ) দেখায়; ঋণের মুনাফা রিসিভেবল (113) আলাদা গ্রুপ নেই — ঋণের সাথে নিট
-  const m113 = o => { Object.keys(o).filter(c => c.startsWith('113')).forEach(c => { const lc = '112' + c.slice(3); o[lc] = r2(num(o[lc]) + num(o[c])); delete o[c]; }); return o; };
-  const rows = await treeMulti([rawMap(ob, 'dr'), rawMap(ob, 'cr'), rawMap(pr, 'dr'), rawMap(pr, 'cr'), rawMap(cb, 'dr'), rawMap(cb, 'cr')].map(m113), ['1', '2', '3', '4'], true);
+  // ঋণ ডেবিট = ঋণ ডেবিট − মুনাফা রিসিভেবল ক্রেডিট (শুধু আসল বিতরণ), ঋণ ক্রেডিট = ঋণ ক্রেডিট − মুনাফা রিসিভেবল ডেবিট (শুধু আসল আদায়)
+  const pair = (dr, cr) => { Object.keys({ ...dr, ...cr }).filter(c => c.startsWith('113')).forEach(c => { const lc = '112' + c.slice(3); dr[lc] = r2(num(dr[lc]) - num(cr[c])); cr[lc] = r2(num(cr[lc]) - num(dr[c])); delete dr[c]; delete cr[c]; }); return [dr, cr]; };
+  const rows = await treeMulti([...pair(rawMap(ob, 'dr'), rawMap(ob, 'cr')), ...pair(rawMap(pr, 'dr'), rawMap(pr, 'cr')), ...pair(rawMap(cb, 'dr'), rawMap(cb, 'cr'))], ['1', '2', '3', '4'], true);
   return rows.filter(r => !String(r.code).startsWith('113'));
 }
 ReportPage({
