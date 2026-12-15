@@ -46,7 +46,7 @@ const R = {
   },
   // গ্রুপিং অপশন
   GROUP: { k: 'grp', l: 'Report Group', t: 'select', opts: [['member', 'Member'], ['branch', 'Branch'], ['center', 'Center'], ['employee', 'Employee']] },
-  SHEET: { k: 'sheet', l: 'Sheet Type', t: 'select', opts: [['data', 'With Data'], ['target', 'Target Sheet'], ['blank', 'Blank Sheet']] },
+  SHEET: { k: 'sheet', l: 'Sheet Type', t: 'select', opts: [['blank', 'Blank Sheet'], ['target', 'Target Sheet'], ['data', 'With Data']] }, // eKisti এর ক্রম (ডিফল্ট Blank)
   async empName(branch) { const m = {}; (await Data.employees('')).forEach(e => m[e.empId] = e.name); return id => id ? id + ' - ' + esc(m[id] || '') : '—'; },
   async branchesFor(f) { if (!f.btype || f.btype === 'me') return [f.branch]; const all = (await Data.branches()).map(b => b.code); const allowed = allowedBranches(); const list = allowed ? all.filter(c => allowed.includes(c)) : all; return f.btype === 'others' ? list.filter(c => c !== f.branch) : list; },
   // গ্রুপ কী
@@ -284,12 +284,13 @@ ReportPage({
   run: async f => {
     const c = await R.snaps(f, f.date);
     const got = {}; (await R.txns(f, f.date, f.date)).filter(t => (t.kind === 'dep' || t.kind === 'share') && t.tt !== 'PROFIT_POST').forEach(t => { got[t.accNo] = got[t.accNo] || { c: 0, d: 0 }; got[t.accNo][t.dc === 'C' ? 'c' : 'd'] += num(t.amount); });
-    const rows = c.list.filter(s => (s.k === 'dep' || s.k === 'share') && (s.st !== 'closed' || got[s.accNo])).map(s => { const g = got[s.accNo] || { c: 0, d: 0 }; return { ...s, open: r2(num(s.b) - g.c + g.d), rc: g.c, py: g.d }; }).sort((a, b) => a.samity.localeCompare(b.samity) || a.accNo.localeCompare(b.accNo));
+    const rows = c.list.filter(s => (s.k === 'dep' || s.k === 'share') && (s.st !== 'closed' || got[s.accNo])).map(s => { const g = got[s.accNo] || { c: 0, d: 0 }; return { ...s, open: r2(num(s.b) - g.c + g.d), rc: g.c, py: g.d }; }).sort((a, b) => a.samity.localeCompare(b.samity) || String(a.m).localeCompare(String(b.m)) || a.accNo.localeCompare(b.accNo)); // eKisti: সদস্য ধরে (GS তারপর DPS)
     const D = f.sheet === 'data';
-    return { title: 'Deposit Collection Sheet', html: UI.table([SL, { h: 'ID', f: s => s.m }, { h: 'Name', f: s => R.name(c.mem, s.m) }, { h: 'Phone', f: s => R.mobile(c.mem, s.m) }, { h: 'AC Type', f: s => typeName(s.k, s.t) }, { h: 'Installment', f: s => f.sheet === 'blank' ? '' : n2(s.ia), r: 1, sum: 1, v: s => s.ia }, { h: 'Opening', f: s => n2(s.open), r: 1, sum: 1, v: s => s.open }, { h: 'Receive', f: s => D ? n2(s.rc) : '', r: 1, sum: 1, v: s => D ? s.rc : 0 }, { h: 'Payment', f: s => D ? n2(s.py) : '', r: 1, sum: 1, v: s => D ? s.py : 0 }, { h: 'Total Balance', f: s => D ? n2(s.b) : '', r: 1, sum: 1, v: s => D ? s.b : 0 }], rows) };
+    return { title: 'Deposit Collection Sheet', html: UI.table([SL, { h: 'ID', f: s => s.m }, { h: 'Name', f: s => R.name(c.mem, s.m) }, { h: 'Phone', f: s => R.mobile(c.mem, s.m) }, { h: 'AC Type', f: s => typeName(s.k, s.t) }, { h: 'Installment', f: s => n2(s.ia), r: 1, sum: 1, v: s => s.ia }, { h: 'Opening', f: s => n2(s.open), r: 1, sum: 1, v: s => s.open }, { h: 'Receive', f: s => D ? n2(s.rc) : '', r: 1, sum: 1, v: s => D ? s.rc : 0 }, { h: 'Payment', f: s => D ? n2(s.py) : '', r: 1, sum: 1, v: s => D ? s.py : 0 }, { h: 'Total Balance', f: s => n2(D ? s.b : s.open), r: 1, sum: 1, v: s => D ? s.b : s.open }], rows) };
   },
 });
 
+const amtZ = v => Math.abs(v) < 0.001 ? '0' : n2(v); // eKisti: শূন্য মোট '0'
 // ─── লোন কালেকশন শীট (১ দিনের) ───
 async function loanDayRows(f) {
   const c = await R.snaps(f, f.date);
@@ -305,8 +306,9 @@ ReportPage({
     const { rows, c } = await loanDayRows(f); const D = f.sheet === 'data', T = f.sheet !== 'blank';
     return { title: 'Loan Collection Sheet', html: UI.table([SL, { h: 'Member ID', f: x => x.s.m }, { h: 'Member Name', f: x => R.name(c.mem, x.s.m) }, { h: 'Phone', f: x => R.mobile(c.mem, x.s.m) }, { h: 'Loan ID', f: x => x.s.accNo }, { h: 'Open Date', f: x => fmtD(x.s.od) }, { h: 'Expiry Date', f: x => fmtD(x.s.ed) },
       { h: 'Disbursed', f: x => n2(x.s.pr), r: 1, sum: 1, v: x => x.s.pr }, { h: 'Installment', f: x => n2(x.s.ia), r: 1, sum: 1, v: x => x.s.ia }, { h: 'Opening', f: x => n2(x.st.outstanding), r: 1, sum: 1, v: x => x.st.outstanding },
-      { h: 'OD', f: x => T && x.st.overdue ? n2(x.st.overdue) : '', r: 1, sum: 1, v: x => T ? x.st.overdue : 0 }, { h: 'Due', f: x => T && x.st.todayInst ? n2(Math.min(x.st.outstanding, x.st.todayInst)) : '', r: 1, sum: 1, v: x => T ? Math.min(x.st.outstanding, x.st.todayInst) : 0 },
-      { h: 'Receive', f: x => D && x.g.a ? n2(x.g.a) : '', r: 1, sum: 1, v: x => D ? x.g.a : 0 }, { h: 'Total Receive', f: x => D ? n2(num(x.s.pt) + x.g.a) : '', r: 1, sum: 1, v: x => D ? num(x.s.pt) + x.g.a : 0 }, { h: 'Closing Balance', f: x => n2(x.st.outstanding - (D ? x.g.a : 0)), r: 1, sum: 1, v: x => x.st.outstanding - (D ? x.g.a : 0) }], rows) };
+      // eKisti: OD ফাঁকা; Due ও Receive শুধু With Data তে; Total Receive ও Closing সবসময় (আজকের আদায়সহ)
+      { h: 'OD', f: () => '', r: 1, tot: () => '' }, { h: 'Due', f: x => D && x.st.todayInst ? n2(Math.min(x.st.outstanding, x.st.todayInst)) : '', r: 1, sum: 1, v: x => D ? Math.min(x.st.outstanding, x.st.todayInst) : 0, tot: rows => T ? amtZ(D ? sum(rows, x => Math.min(x.st.outstanding, x.st.todayInst)) : 0) : '' },
+      { h: 'Receive', f: x => D && x.g.a ? n2(x.g.a) : '', r: 1, sum: 1, v: x => D ? x.g.a : 0, tot: rows => T ? amtZ(D ? sum(rows, x => x.g.a) : 0) : '' }, { h: 'Total Receive', f: x => n2(num(x.s.pt) + x.g.a), r: 1, sum: 1, v: x => num(x.s.pt) + x.g.a }, { h: 'Closing Balance', f: x => n2(x.st.outstanding - x.g.a), r: 1, sum: 1, v: x => x.st.outstanding - x.g.a }], rows) };
   },
 });
 ReportPage({
