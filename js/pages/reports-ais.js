@@ -456,7 +456,8 @@ const CashSub = {
   det: {}, meta: {},
   show(w, key) {
     const [date, gl] = key.split('|'); const rows = CashSub.det[key] || [];
-    Data.ledgerMap().then(lm => printHTML('Cash & Bank Details', UI.table([SL, { h: 'Transaction Details', f: r => esc(r.n) }, { h: 'Credit(Payment)', f: r => amt(r.py), r: 1, sum: 1, v: r => r.py }, { h: 'Debit(Receive)', f: r => amt(r.rc), r: 1, sum: 1, v: r => r.rc }], rows, { totalLabel: 'Total :' }),
+    // eKisti এর মতো বিস্তারিত + কে নিয়েছে/দিয়েছে (আইডি, নাম, ভাউচার, ইউজার)
+    Data.ledgerMap().then(lm => printHTML('Cash & Bank Details', UI.table([SL, { h: 'Voucher No', f: r => esc(r.vno || '') }, { h: 'ID', f: r => esc(r.id || '') }, { h: 'Name', f: r => r.nm ? `<b>${esc(r.nm)}</b>` : '' }, { h: 'Transaction Details', f: r => esc(r.n) }, { h: 'Credit(Payment)', f: r => r.py ? `<b style="color:#dc2626">${amt(r.py)}</b>` : '0', r: 1, sum: 1, v: r => r.py }, { h: 'Debit(Receive)', f: r => r.rc ? `<b style="color:#15803d">${amt(r.rc)}</b>` : '0', r: 1, sum: 1, v: r => r.rc }, { h: 'Posted By', f: r => esc(r.by || '') }], rows, { totalLabel: 'Total :' }),
       { win: w || undefined, info: [['Reporting Date', date], ['Branch Name', esc(CashSub.meta.branch || '')], ['Branch Address', esc(CashSub.meta.addr || '')], ['Ledger Name', esc(gl + ' ' + ((lm[gl] || {}).name || ''))]] }));
   },
 };
@@ -523,6 +524,9 @@ ReportPage({
     const br = await Data.branch(f.branch) || {};
     const agg = {}; CashSub.det = {};
     const aix = {}; for (const b of bs) { try { Object.assign(aix, await Data.accIdx(b)); } catch (e) {} }
+    const mix = {}; for (const b of bs) { try { Object.assign(mix, await Data.memberIdx(b)); } catch (e) {} }
+    const enm = {}; try { (await Data.employees('')).forEach(e => { enm['E' + e.empId] = e.name; }); } catch (e) {}
+    const whoName = (acc, mem, v) => { const r = aix[acc]; return (r && r[5]) || (mix[mem] || [])[0] || enm[mem] || (v.ref && v.ref.memberId && ((mix[v.ref.memberId] || [])[0] || enm[v.ref.memberId])) || v.payer || v.payee || ''; };
     vs.forEach(v => {
       const cl = v.lines.filter(l => cashCodes.includes(l.gl)); const other = v.lines.filter(l => !cashCodes.includes(l.gl));
       const bankSide = cl.length && cl.every(l => isBankGl(l.gl));
@@ -548,7 +552,7 @@ ReportPage({
           else if (gl.startsWith('31')) nt = 'Loan Inst Profit Receive ' + mem + ' ' + acc;
           else if (gl.startsWith('21')) nt = rc ? 'Deposit Inst Receive ' + mem : 'Deposit Payment ' + mem + ' ' + acc;
         }
-        (CashSub.det[k] = CashSub.det[k] || []).push({ n: nt, rc, py });
+        (CashSub.det[k] = CashSub.det[k] || []).push({ n: nt, rc, py, vno: v.vno || '', id: mem || (v.ref && v.ref.memberId) || '', nm: whoName(acc, mem, v), by: v.byName || '' });
       });
     });
     const eRows = Object.values(agg).sort((a, b) => (a.date + a.gl).localeCompare(b.date + b.gl));
@@ -558,8 +562,10 @@ ReportPage({
     const tR = sum(eRows, r => r.rcC + r.rcB), tP = sum(eRows, r => r.pyC + r.pyB);
     const info = [['রিপোর্ট তারিখ', `${fmtD(f.from)} - ${fmtD(f.upto)}`], ['ওপেনিং হাতে নগদ', amt(oCash)], ['মোট ওপেনিং টাকা', amt(oCash + oBank)], ['ব্যাংক ওপেনিং', amt(oBank)], ['শাখা', esc(br.name || '')], ['আজকের মোট গ্রহন', amt(tR)], ['আজকের উদৃত্ত হিসাব', amt(tR - tP)], ['আজকের মোট প্রদান', amt(tP)], ['Branch Address', esc(br.address || '')], ['Closing Cash', amt(c1)], ['Closing Balance', amt(c1 + b1)], ['Closing Bank', amt(b1)]];
     const foot = `<tfoot><tr><td colspan="3" class="r"><b>Total During This Period :</b></td>${[sum(eRows, r => r.rcC), sum(eRows, r => r.rcB), sum(eRows, r => r.pyC), sum(eRows, r => r.pyB), c1, b1].map(v => `<td class="r"><b>${amt(v)}</b></td>`).join('')}</tr><tr><td colspan="3" class="r"><b>Closing Total :</b></td>${[oCash + sum(eRows, r => r.rcC), oBank + sum(eRows, r => r.rcB), sum(eRows, r => r.pyC), sum(eRows, r => r.pyB), c1, b1].map(v => `<td class="r"><b>${amt(v)}</b></td>`).join('')}</tr></tfoot>`;
-    const link = r => { const k = esc(r.date + '|' + r.gl); const nm = esc((lm[r.gl] || {}).name || r.gl) + ' [' + r.gl + ']'; return `<a class="cb-l" href="javascript:void(0)" onclick="var P=(window.opener&&window.opener.CashSub)?window.opener:(window.parent.CashSub?window.parent:window);var w=window.innerWidth<800||P!==window.opener?null:window.open('','_blank');P.CashSub.show(w,'${k}')">${nm}</a>`; };
-    const tbl = UI.table([SL, { h: 'Date', f: r => fmtD(r.date) }, { h: 'Particular', f: link }, { g: 'Receipt (Debit)', h: 'Cash', f: r => amt(r.rcC), r: 1 }, { g: 'Receipt (Debit)', h: 'Bank', f: r => amt(r.rcB), r: 1 }, { g: 'Payment (Credit)', h: 'Cash', f: r => amt(r.pyC), r: 1 }, { g: 'Payment (Credit)', h: 'Bank', f: r => amt(r.pyB), r: 1 }, { g: 'Balance', h: 'Cash', f: r => amt(r.bC), r: 1 }, { g: 'Balance', h: 'Bank', f: r => amt(r.bB), r: 1 }], eRows).replace('</table></div>', foot + '</table></div>');
+    const lnk = (r, txt) => { const k = esc(r.date + '|' + r.gl); return `<a class="cb-l" href="javascript:void(0)" onclick="var P=(window.opener&&window.opener.CashSub)?window.opener:(window.parent.CashSub?window.parent:window);var w=window.innerWidth<800||P!==window.opener?null:window.open('','_blank');P.CashSub.show(w,'${k}')">${txt}</a>`; };
+    const link = r => lnk(r, esc((lm[r.gl] || {}).name || r.gl) + ' [' + r.gl + ']');
+    const al = (r, v) => v ? lnk(r, amt(v)) : amt(v); // টাকার অঙ্কে ট্যাপ করলেও বিস্তারিত (কার নামে) দেখাবে
+    const tbl = UI.table([SL, { h: 'Date', f: r => fmtD(r.date) }, { h: 'Particular', f: link }, { g: 'Receipt (Debit)', h: 'Cash', f: r => al(r, r.rcC), r: 1 }, { g: 'Receipt (Debit)', h: 'Bank', f: r => al(r, r.rcB), r: 1 }, { g: 'Payment (Credit)', h: 'Cash', f: r => al(r, r.pyC), r: 1 }, { g: 'Payment (Credit)', h: 'Bank', f: r => al(r, r.pyB), r: 1 }, { g: 'Balance', h: 'Cash', f: r => amt(r.bC), r: 1 }, { g: 'Balance', h: 'Bank', f: r => amt(r.bB), r: 1 }], eRows).replace('</table></div>', foot + '</table></div>');
     return { title: 'Cash & Bank Book Report', info, html: tbl };
   },
 });
