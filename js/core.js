@@ -555,6 +555,13 @@ body{font-family:'Hind Siliguri',Arial,sans-serif;color:#000;margin:0;background
   html,body{background:#fff!important}th{background:#fff;font-size:12px;font-weight:700;text-align:center}td.r,th.r{text-align:right}td.c,th.c{text-align:center}
   tfoot td{font-weight:700}.empty{text-align:center;color:#666}.grp td{background:#fff;font-weight:700}
   .sig{display:flex;justify-content:space-between;margin-top:40px;font-size:13px}.sig div{width:32%}.sig div:nth-child(2){text-align:center}.sig div:nth-child(3){text-align:right}.sig p{margin:4px 0}
+  .pb-sec{--c:#0f766e;--l:#f0fdfa;border:1.5px solid var(--c);border-radius:10px;margin:14px 0;overflow:hidden;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;break-inside:auto}
+  .pb-sec .info-grid{padding:4px 12px 0;margin:8px 0 10px}.pb-sec .info-item label{color:var(--c)}.pb-sec .info-item p{font-weight:600;color:#111}
+  .pb-bar{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--c);color:#fff;padding:7px 12px;font-weight:700;font-size:15px}
+  .pb-sub{background:var(--l);color:var(--c);font-weight:700;text-align:center;padding:5px;border-top:1px solid var(--c)}
+  .pb-sec table.pb-t{margin:0;border-left:0;border-right:0}.pb-t th{background:var(--l)!important;color:var(--c)!important;border-color:color-mix(in srgb,var(--c) 35%,#fff)!important}.pb-t tbody tr:nth-child(even) td{background:#fafafa}
+  .pb-mem{--c:#0f766e;--l:#ecfdf5}.pb-sav{--c:#15803d;--l:#f0fdf4}.pb-dps{--c:#7c3aed;--l:#f5f3ff}.pb-fdr{--c:#b45309;--l:#fffbeb}.pb-share{--c:#0369a1;--l:#f0f9ff}.pb-loan{--c:#c2410c;--l:#fff7ed}
+  .pb-ok{color:#15803d}.pb-bad{color:#dc2626}.pb-bal{color:#1d4ed8}
   .info-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 10px;margin:10px 0 14px}.info-item label{font-weight:700;font-size:15px;display:block}.info-item label:after{content:' :'}.info-item p{margin:2px 0 0;font-size:15px}.pb-h{text-align:center;font-size:17px;margin:10px 0 4px}
   .pf{font-size:10px;color:#555;margin-top:10px}.btnp{display:block;width:100%;background:#337ab7;color:#fff;border:0;padding:10px;font-size:15px;margin-top:14px;cursor:pointer;text-transform:uppercase}
   .ig5 p,.ig5 p:nth-child(3n),.ig5 p:nth-child(3n+2){width:20%!important;text-align:left!important}
@@ -617,6 +624,7 @@ App.go = function (id, params) {
 App.canSee = function (id) {
   if (!App.user) return false;
   if (isAdmin()) return true;
+  if (id === 'empPay') return false; // কর্মচারী পেমেন্ট — শুধু Super Admin (ম্যানেজারও না)
   const p = App.pages[id]; if (p && p.always) return true;
   const pages = App.user._pages; // গ্রুপ + ইউজার পারমিশন মিলিয়ে
   return !pages || pages.includes(id);
@@ -697,8 +705,7 @@ async function loadPermissions() {
   // eKisti এর মত — সব কর্মী সব রিপোর্ট দেখতে পারবে (ডেটা নিজের শাখার মধ্যেই সীমিত থাকে: allowedBranches)
   let rpt = [];
   try { rpt = MENU.flatMap(g => (g.items || []).map(i => i[1])).filter(p => /^rpt/.test(p)); } catch (e) {}
-  const extra = pages.includes('salProcess') || pages.includes('salList') ? ['empPay'] : []; // নতুন পেজ: বেতন দেখার অনুমতি থাকলে কর্মচারী পেমেন্টও
-  App.user._pages = [...new Set([...pages, ...rpt, ...extra, 'dashboard', 'home', 'profile'])];
+  App.user._pages = [...new Set([...pages, ...rpt, 'dashboard', 'home', 'profile'])];
 }
 async function onSignedIn(fbUser, refresh) {
   const ud = await db.collection('users').doc(fbUser.uid).get();

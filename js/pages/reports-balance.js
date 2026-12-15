@@ -25,7 +25,8 @@ ReportPage({
     accs.sort((x, y) => ORD(x) - ORD(y) || String(x.openDate || '').localeCompare(String(y.openDate || '')) || String(x.accNo).localeCompare(String(y.accNo)));
     const from = f.alld === 'no' ? f.from : '2000-01-01', upto = f.alld === 'no' ? f.upto : '2999-12-31';
     const sam = await Data.samity(m.samity);
-    let html = `<h4 class="pb-h">Member Details</h4>` + UI.info([['Member ID', esc(m.memberId)], ['Member Name', esc(m.name)], ['Father Name', esc(m.father || m.spouse || '')], ['Phone Number', esc(m.mobile || '')], ['Samity Name', esc((m.samity || '').slice(-4) + '-' + ((sam || {}).name || '').replace(/\s+/g, ' ').replace(/\(\s*/g, '( ').replace(/\s*\)/g, ' )'))], ['Present Address', esc(m.presentAddr || '')], ['Permanent Address', esc(m.permAddr || '')], ['Admission Date', fmtD(m.joinDate)]]);
+    let html = `<div class="pb-sec pb-mem"><div class="pb-bar"><span>👤 Member Details</span><span>${esc(m.memberId)}</span></div>` + UI.info([['Member ID', esc(m.memberId)], ['Member Name', esc(m.name)], ['Father Name', esc(m.father || m.spouse || '')], ['Phone Number', esc(m.mobile || '')], ['Samity Name', esc((m.samity || '').slice(-4) + '-' + ((sam || {}).name || '').replace(/\s+/g, ' ').replace(/\(\s*/g, '( ').replace(/\s*\)/g, ' )'))], ['Present Address', esc(m.presentAddr || '')], ['Permanent Address', esc(m.permAddr || '')], ['Admission Date', fmtD(m.joinDate)]]);
+    html += '</div>';
     html += (await Promise.all(accs.map(a => passbookAccHTML(a.accNo, from, upto)))).join(''); // সমান্তরালে
     return { title: 'Member Passbook', info: [], noSig: true, addr: true, html };
   },
@@ -49,6 +50,10 @@ async function passbookLoanHTML(a, rows) {
       if (v > 0.001) recs.push({ date: t.date, amt: v, pen: 0, by: t.byName || '' });
     } else recs.push({ date: t.date, amt: v, pen: num(t.penalty), by: t.byName || '' });
   });
+  // eKisti: Total Paid = মোট পরিশোধ − বর্তমান বাকি (মওকুফ বাদে)। লেনদেনে না থাকা পুরনো আদায় (মাইগ্রেশনের "এ পর্যন্ত আদায়") কিস্তির তারিখে ভাগ করে যোগ
+  const wvSum = r2(sum(waive, t => -num(t.delta)));
+  if (a.balance != null && tr > 0) { const miss = r2(tr - num(a.balance) - wvSum - sum(recs, x => x.amt));
+    if (miss > 0.5) { let v = miss; while (v > 0.001 && si < sch.length) { const x = Math.min(v, num(sch[si].amount) || v); recs.push({ date: sch[si].date, amt: r2(x), pen: 0, by: '' }); v = r2(v - x); si++; } if (v > 0.001) recs.push({ date: a.openDate || today(), amt: v, pen: 0, by: '' }); } }
   recs.sort((x, y) => (x.date || '').localeCompare(y.date || ''));
   // eKisti: কিস্তির তারিখ + আদায়ের তারিখ — আলাদা দিনে আদায় হলে আলাদা লাইন (Installment কলামে তখন শুধু বকেয়া)
   const lim = today(); let arrears = 0, adv = 0, asof = 0; const out = [];
@@ -70,16 +75,16 @@ async function passbookLoanHTML(a, rows) {
   const lsn = (await Data.accountsOf(a.branch || App.branch, a.memberId, 'loan')).sort((x, y) => (x.openDate || '').localeCompare(y.openDate || '')).findIndex(x => x.accNo === a.accNo) + 1;
   const pen = r2(sum(recs, x => x.pen));
   const info = [['Loan Amount', amt(a.principal)], ['Profit Rate', n2(a.rate)], ['Total Installment', esc(a.n || sch.length)], ['Installment Frequency', esc(FREQ_EN[a.freq] || a.freq || '')],
-    ['Total Paid Amount', amt(paid)], ['Total Due Amount', `<b style="color:#dc2626">${amt(r2(tr - paid))}</b>`], ['Opening Date', fmtD(a.openDate)], ['Installment From', fmtD(a.firstDate || (sch[0] || {}).date)],
+    ['Total Paid Amount', `<b class="pb-ok">${amt(paid)}</b>`], ['Total Due Amount', `<b class="pb-bad">${amt(r2(tr - paid - wvSum))}</b>`], ['Opening Date', fmtD(a.openDate)], ['Installment From', fmtD(a.firstDate || (sch[0] || {}).date)],
     ['Total Repayment Amount', amt(tr)], ['Closing Date', fmtD(a.closeDate)], ['Installment Amount', amt(a.instAmount)], ['Installment Expire Date', fmtD((sch[sch.length - 1] || {}).date || a.expDate)],
     ['No of Installment Due', sch.filter(x => x.date <= lim).length], ['No of Installment Payment', ia ? Math.floor(r2(paid / ia) + 1e-9) : 0], ['Loan Serial Number', lsn || 1], ['Loan Purpose', esc(/migration/i.test(a.purposeName || '') ? (a.purpose && !/migration/i.test(a.purpose) ? a.purpose : '') : (a.purposeName || a.purpose || ''))],
     ['Down Payment', amt(a.downPay || 0)], ['Total Waiver', amt(sum(waive, t => -num(t.delta)))], ['Principal Waiver', amt(sum(waive, t => num(t.principal)))], ['Profit Waiver', amt(sum(waive, t => num(t.profit)))],
     ['Total Penalty', amt(pen)], ['Penalty Waiver', amt(0)], ['Penalty Payment', amt(pen)], ['Penalty Due', num(a.penDue) > 0 ? `<b style="color:#dc2626">${amt(num(a.penDue))}</b>` : amt(0)]];
   const th = `<thead><tr><th rowspan="2">ক্রমিক নং</th><th rowspan="2">Date</th><th colspan="2">Installment Due</th><th colspan="7">Receive</th><th rowspan="2">Todays Due</th><th rowspan="2">Loan Balance</th></tr><tr><th>Installment</th><th>Charge</th><th>Total</th><th>Charge</th><th>Due</th><th>Todays</th><th>Advance</th><th>As Of Total</th><th>Posted By</th></tr></thead>`;
-  const tb = out.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="c">${fmtD(r.date)}</td><td class="r">${!r.paidOk ? `<span style="color:#dc2626">${amt(r.inst)}</span>` : amt(r.inst)}</td><td class="r">${amt(r.ich)}</td><td class="r">${amt(r.tot)}</td><td class="r">${amt(r.ch)}</td><td class="r">${amt(r.due)}</td><td class="r">${amt(r.tod)}</td><td class="r">${amt(r.adv)}</td><td class="r">${amt(r.asof)}</td><td class="c">${esc(r.by)}</td><td class="r">${r.tdue > 0.001 ? `<b style="color:#dc2626">${amt(r.tdue)}</b>` : amt(r.tdue)}</td><td class="r">${amt(r.bal)}</td></tr>`).join('');
+  const tb = out.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="c">${fmtD(r.date)}</td><td class="r">${!r.paidOk ? `<span style="color:#dc2626">${amt(r.inst)}</span>` : amt(r.inst)}</td><td class="r">${amt(r.ich)}</td><td class="r">${r.tot ? `<b class="pb-ok">${amt(r.tot)}</b>` : amt(r.tot)}</td><td class="r">${amt(r.ch)}</td><td class="r">${amt(r.due)}</td><td class="r">${amt(r.tod)}</td><td class="r">${amt(r.adv)}</td><td class="r">${amt(r.asof)}</td><td class="c">${esc(r.by)}</td><td class="r">${r.tdue > 0.001 ? `<b style="color:#dc2626">${amt(r.tdue)}</b>` : amt(r.tdue)}</td><td class="r"><b class="pb-bal">${amt(r.bal)}</b></td></tr>`).join('');
   const tT = sum(out, r => r.tot), tD = sum(out, r => r.due), tTod = sum(out, r => r.tod);
   const ft = `<tfoot><tr><td colspan="3"><b>Total :</b></td><td class="r"><b>${amt(0)}</b></td><td class="r"><b>${amt(tT)}</b></td><td class="r"><b>${amt(sum(out, r => r.ch))}</b></td><td class="r"><b>${amt(tD)}</b></td><td class="r"><b>${amt(tTod)}</b></td><td class="r"><b>${amt(r2(tT - tD - tTod))}</b></td></tr></tfoot>`;
-  return `<div class="pb-acc" style="margin-top:14px"><h4 style="margin:8px 0 4px;text-align:center">Loan Details [ Account : ${esc(a.accNo)} ]</h4>${UI.info(info)}<h4 style="margin:8px 0 4px;text-align:center">Installment Details</h4></div><div class="tbl-wrap"><table>${th}<tbody>${tb}</tbody>${ft}</table></div>`;
+  return `<div class="pb-sec pb-loan"><div class="pb-bar"><span>💳 Loan Details</span><span>Account : ${esc(a.accNo)}</span></div>${UI.info(info)}<div class="pb-sub">Installment Details</div><div class="tbl-wrap"><table class="pb-t">${th}<tbody>${tb}</tbody>${ft}</table></div></div>`;
 }
 async function passbookAccHTML(accNo, from, upto) {
   const { a, isLoan, rows } = await accRows(accNo, from, upto);
@@ -94,10 +99,12 @@ async function passbookAccHTML(accNo, from, upto) {
     ? [['Account Type', esc(typeFull(a.kind, a.type))], ['Open Date', fmtD(a.openDate)], ['Loan Amount', amt(a.principal)], ['Total Repay', amt(a.totalRepay)], ['Account Number', esc(a.accNo)], ['Installment', amt(a.instAmount) + ' × ' + (a.n || '') + ' (' + (FREQ_EN[a.freq] || a.freq || '') + ')'], ['Outstanding', amt(a.balance)], ['Last Transaction Date', last ? fmtD(last.date) : ''], ['Profit Rate', n2(a.rate)], ['Expire Date', fmtD(a.expDate)], ['Closing Date', fmtD(a.closeDate)]]
     : [['Account Type', esc(a.kind === 'share' ? 'Share Account' : typeFull(a.kind, a.type).replace(/^\w+ - /, ''))], ['Open Date', fmtD(a.openDate)], ['Account Balance', amt(a.balance)], ['Last Transaction Date', last ? fmtD(last.date) : ''], ['Account Number', esc(a.accNo)], ['Profit Rate', n2(a.rate)], ['Maturity Date', fmtD(a.maturityDate)], ['Closing Date', fmtD(a.closeDate)], ...(num(a.instAmount) > 0 && a.kind !== 'share' ? [['Installment Amount', amt(a.instAmount)]] : [])];
   const cols = [SL, { h: 'Date', f: t => fmtD(t.date) }, { h: 'Comments', f: com },
-    { h: isLoan ? 'Installment Amount' : 'Deposit Amount', f: t => t.open ? '0.00' : dep(t) ? amt(Math.abs(t.delta)) : '0.00', r: 1, v: t => dep(t) ? Math.abs(t.delta) : 0 },
-    { h: isLoan ? 'Disburse Amount' : 'Withdraw Amount', f: t => t.open ? '0.00' : !dep(t) ? amt(Math.abs(t.delta)) : '0.00', r: 1, v: t => !t.open && !dep(t) ? Math.abs(t.delta) : 0 },
-    { h: 'Balance', f: t => amt(t.bal), r: 1 }, { h: 'Posted By', f: t => esc(t.byName || '') }];
-  return `<div class="pb-acc" style="margin-top:14px">${UI.info(info)}</div>` + UI.table(cols, rows);
+    { h: isLoan ? 'Installment Amount' : 'Deposit Amount', f: t => t.open ? '0.00' : dep(t) ? `<b class="pb-ok">${amt(Math.abs(t.delta))}</b>` : '0.00', r: 1, v: t => dep(t) ? Math.abs(t.delta) : 0 },
+    { h: isLoan ? 'Disburse Amount' : 'Withdraw Amount', f: t => t.open ? '0.00' : !dep(t) ? `<b class="pb-bad">${amt(Math.abs(t.delta))}</b>` : '0.00', r: 1, v: t => !t.open && !dep(t) ? Math.abs(t.delta) : 0 },
+    { h: 'Balance', f: t => `<b class="pb-bal">${amt(t.bal)}</b>`, r: 1 }, { h: 'Posted By', f: t => esc(t.byName || '') }];
+  const b = a.kind === 'share' ? 'share' : ({ DPS: 'dps', FDR: 'fdr' })[BUCKET(a.kind, a.type)] || 'sav';
+  const tl = a.kind === 'share' ? 'Share Account' : typeFull(a.kind, a.type).replace(/^\w+ - /, '');
+  return `<div class="pb-sec pb-${b}"><div class="pb-bar"><span>${{ sav: '💰', dps: '📈', fdr: '🏦', share: '🤝' }[b]} ${esc(tl)}</span><span>Account : ${esc(a.accNo)}</span></div>${UI.info(info)}` + UI.table(cols, rows, { cls: 'pb-t' }) + '</div>';
 }
 
 // সদস্যভিত্তিক সঞ্চয়/ঋণ ব্যালেন্স (eKisti: সিকিউরিটি, সাধারণ, শেয়ার, ডিপিএস, এফডিআর / মেয়াদী, এককালীন)
