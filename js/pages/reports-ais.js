@@ -502,11 +502,37 @@ ReportPage({
       rows.push({ date: v.date, part: part + `<div class="mini">${esc(v.narration)}</div>`, rcC, rcB, pyC, pyB, bC: cash, bB: bank });
     });
     if (mode === 'stmt') {
-      // প্রতিটি নগদ/ব্যাংক লেজারের ওপেনিং-প্রাপ্তি-প্রদান-ক্লোজিং
-      const per = {}; cashCodes.forEach(c => per[c] = { c, o: GLX.nat(c, ob[c]), rc: 0, py: 0 });
-      vs.forEach(v => v.lines.filter(l => cashCodes.includes(l.gl)).forEach(l => { per[l.gl].rc += num(l.dr); per[l.gl].py += num(l.cr); }));
-      const st = Object.values(per).map(x => ({ ...x, cl: r2(x.o + x.rc - x.py) })).filter(x => x.o || x.rc || x.py || x.cl);
-      return { title: 'Cash & Bank Statement', info: [['রিপোর্ট তারিখ', `${fmtD(f.from)} - ${fmtD(f.upto)}`], ['শাখা', esc((await Data.branch(f.branch) || {}).name || '')]], html: UI.table([SL, { h: 'Ledger Code', f: r => r.c }, { h: 'Ledger Name', f: r => esc((lm[r.c] || {}).name || r.c) }, { h: 'Opening Balance', f: r => amt(r.o), r: 1, sum: 1, v: r => r.o }, { h: 'Receipt', f: r => amt(r.rc), r: 1, sum: 1, v: r => r.rc }, { h: 'Payment', f: r => amt(r.py), r: 1, sum: 1, v: r => r.py }, { h: 'Closing Balance', f: r => amt(r.cl), r: 1, sum: 1, v: r => r.cl }], st) };
+      // eKisti "Cash & Bank Ledger Statement": প্রতিটি নগদ/ব্যাংক এন্ট্রি আলাদা লাইনে (ঋণ আদায় = Profit + Investment দুই লাইন), পোস্টিং সময় অনুযায়ী
+      const aix = {}, mix = {}; for (const b of bs) { try { Object.assign(aix, await Data.accIdx(b)); Object.assign(mix, await Data.memberIdx(b)); } catch (e) {} }
+      const enm = {}; try { (await Data.employees('')).forEach(e => { enm['E' + e.empId] = e.name; }); } catch (e) {}
+      const memOf = (acc, v) => (acc && (aix[acc] || [])[0]) || (v.ref && v.ref.memberId) || '';
+      const nmOf = (acc, mem) => ((aix[acc] || [])[5]) || (mix[mem] || [])[0] || enm[mem] || '';
+      const tsec = v => (v.on && (v.on.seconds || (v.on.toDate && v.on.toDate().getTime() / 1000))) || 0;
+      const tStr = v => { const s0 = tsec(v); if (!s0) return fmtD(v.date); const d = new Date(s0 * 1000); let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return fmtD(v.date) + ' ' + String(h).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + ap; };
+      const out = [];
+      [...vs].sort((a, b) => tsec(a) - tsec(b) || (a.vno || '').localeCompare(b.vno || '')).forEach(v => {
+        const cl = v.lines.filter(l => cashCodes.includes(l.gl)); if (!cl.length) return; const cgl = cl[0].gl;
+        const net = {}, accOf = {};
+        v.lines.filter(l => !cashCodes.includes(l.gl)).forEach(l => { net[l.gl] = r2((net[l.gl] || 0) + num(l.cr) - num(l.dr)); if (l.accNo && !accOf[l.gl]) accOf[l.gl] = l.accNo; });
+        Object.keys(net).filter(c => c.startsWith('113')).forEach(c => { const lc = '112' + c.slice(3); net[lc] = r2((net[lc] || 0) + net[c]); delete net[c]; });
+        const keys = Object.keys(net).filter(g => Math.abs(net[g]) > 0.001).sort((a, b) => (a.startsWith('31') ? 0 : 1) - (b.startsWith('31') ? 0 : 1)); // eKisti: Profit আগে, তারপর Investment
+        keys.forEach(g => {
+          const n = net[g], acc = accOf[g] || accOf[Object.keys(accOf)[0]] || '', mem = memOf(acc, v), nm = nmOf(acc, mem), L = (lm[g] || {}).name || g;
+          let d;
+          if (g.startsWith('31') && mem) d = 'Profit Posting Member ID : ' + mem;
+          else if (g.startsWith('112')) d = n > 0 ? 'Investment Posting Member ID : ' + mem : 'Loan Disbursement Member ID : ' + mem;
+          else if (/^E\d/.test(mem)) d = (n > 0 ? 'Employee Salary Receive ' : 'Employee Salary Payment ') + nm;
+          else if (g.startsWith('21') && acc) d = n > 0 ? 'Receive ' + acc + ' ' + nm : 'Payment Deposit ID ' + acc;
+          else if (g.startsWith('32') && mem) d = L + ' for Member : ' + mem;
+          else if (g.startsWith('4')) d = 'Expense Entry ' + L;
+          else d = v.narration || L;
+          if (mem && nm && !/^E\d/.test(mem) && !d.includes(nm)) d += ' — ' + nm; // কার নামে, তা সবসময় দেখাবে
+          out.push({ c: cgl, date: v.date, d, by: v.byName || '', t: tStr(v), cr: n < 0 ? -n : 0, dr: n > 0 ? n : 0 });
+        });
+      });
+      const z = x => x ? amt(x) : '0';
+      return { title: 'Cash & Bank Ledger Statement Report', info: [['Reporting Date', `${fmtD(f.from)} - ${fmtD(f.upto)}`], ['Branch Name', esc((await Data.branch(f.branch) || {}).name || '')], ['Branch Address', esc((await Data.branch(f.branch) || {}).address || '')]],
+        html: UI.table([SL, { h: 'Ledger Code', f: r => r.c }, { h: 'Ledger Name', f: r => esc((lm[r.c] || {}).name || r.c) }, { h: 'Date', f: r => fmtD(r.date) }, { h: 'Transaction Details', f: r => esc(r.d) }, { h: 'Posting User', f: r => esc(r.by) }, { h: 'Posting Time', f: r => r.t }, { h: 'Credit', f: r => r.cr ? `<b style="color:#dc2626">${amt(r.cr)}</b>` : '0', r: 1, sum: 1, v: r => r.cr }, { h: 'Debit', f: r => r.dr ? `<b style="color:#15803d">${amt(r.dr)}</b>` : '0', r: 1, sum: 1, v: r => r.dr }], out, { totalLabel: 'Total :' }) + '<div class="mini" style="margin-top:8px"><b>Accounting Rule</b><br>Debit = Assets ↑, Expenses ↑<br>Credit = Liabilities ↑, Equity ↑, Income ↑</div>' };
     }
     if (f.grp === 'ledger' || f.grp === 'date') {
       // লেজার/তারিখ অনুযায়ী একত্র — ব্যালেন্স চলমান
