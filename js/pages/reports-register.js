@@ -57,7 +57,7 @@ ReportPage({
   run: async f => {
     const mem = await Data.memberIdx(f.branch); const sm = await R.sams(f.branch);
     const ts = await withBalances(f, (await R.txns(f, f.from, f.upto)).filter(t => (t.kind === 'dep' || t.kind === 'share') && t.dc === 'C' && t.tt !== 'PROFIT_POST'));
-    ts.sort((a, b) => (a.date + a.samity + a.memberId).localeCompare(b.date + b.samity + b.memberId));
+    ts.sort((a, b) => String(a.samity || '').localeCompare(String(b.samity || '')) || String(a.memberId || '').localeCompare(String(b.memberId || '')) || (a.date || '').localeCompare(b.date || '')); // eKisti: সমিতি → সদস্য → তারিখ
     const D = 'Receive Details', trf = t => R.isTrf(t);
     return { title: 'Deposit Receive Report', html: UI.table([SL, ...memCols(mem, 'Member', false), ...samCols(sm), { g: D, h: 'Date', f: t => fmtD(t.date) }, { g: D, h: 'Opening', f: t => n2(t._open), r: 1, sum: 1, v: t => t._open }, { g: D, h: 'Transfer', f: t => trf(t) ? n2(t.amount) : n2(0), r: 1, sum: 1, v: t => trf(t) ? t.amount : 0 }, { g: D, h: 'Total Receive', f: t => n2(t.amount), r: 1, sum: 1, v: t => t.amount }, { g: D, h: 'Closing', f: t => n2(t._close), r: 1, sum: 1, v: t => t._close }, { g: D, h: 'User', f: t => esc(t.byName || '') }], ts) };
   },
@@ -67,7 +67,7 @@ ReportPage({
   run: async f => {
     const mem = await Data.memberIdx(f.branch); const sm = await R.sams(f.branch);
     const ts = await withBalances(f, (await R.txns(f, f.from, f.upto)).filter(t => (t.kind === 'dep' || t.kind === 'share') && t.dc === 'D'));
-    ts.sort((a, b) => (a.date + a.samity + a.memberId).localeCompare(b.date + b.samity + b.memberId));
+    ts.sort((a, b) => String(a.samity || '').localeCompare(String(b.samity || '')) || String(a.memberId || '').localeCompare(String(b.memberId || '')) || (a.date || '').localeCompare(b.date || '')); // eKisti: সমিতি → সদস্য → তারিখ
     const D = 'Payment Details', full = t => t.tt === 'DEP_CLOSE', trf = t => R.isTrf(t);
     return { title: 'Deposit Payment Report', html: UI.table([SL, ...memCols(mem, 'Member', false), ...samCols(sm), { g: D, h: 'Date', f: t => fmtD(t.date) }, { g: D, h: 'Opening', f: t => n2(t._open), r: 1, sum: 1, v: t => t._open }, { g: D, h: 'Full Refund', f: t => full(t) ? n2(t.amount) : n2(0), r: 1, sum: 1, v: t => full(t) ? t.amount : 0 }, { g: D, h: 'Partial Refund', f: t => !full(t) && !trf(t) ? n2(t.amount) : n2(0), r: 1, sum: 1, v: t => !full(t) && !trf(t) ? t.amount : 0 }, { g: D, h: 'Transfer', f: t => trf(t) ? n2(t.amount) : n2(0), r: 1, sum: 1, v: t => trf(t) ? t.amount : 0 }, { g: D, h: 'Total Payment', f: t => n2(t.amount), r: 1, sum: 1, v: t => t.amount }, { g: D, h: 'Closing', f: t => n2(t._close), r: 1, sum: 1, v: t => t._close }, { g: D, h: 'User', f: t => esc(t.byName || '') }], ts) };
   },
@@ -108,7 +108,7 @@ ReportPage({
     const ts = await withBalances(f, (await R.txns(f, f.from, f.upto)).filter(t => t.kind === 'loan' && t.dc === 'C' && t.tt !== 'EMI_WAIVE' && (!f.ltype || t.type === f.ltype)));
     ts.forEach(t => { t._open = Math.abs(t._open); t._close = Math.abs(t._close); });
     if (mode === 'month') { const g = groupBy(ts, t => t.date.slice(0, 7)); return { title: 'Loan Installment Receive Report (Month Wise)', html: UI.table([SL, { h: 'Month', f: r => MONTHS[Number(r.k.slice(5, 7)) - 1] + ' ' + r.k.slice(0, 4) }, { h: 'Count', f: r => r.n, r: 1, sum: 1, int: 1, v: r => r.n }, { h: 'মোট আদায়', f: r => n2(r.a), r: 1, sum: 1, v: r => r.a }, { h: 'মূলধন', f: r => n2(r.p), r: 1, sum: 1, v: r => r.p }, { h: 'লাভ', f: r => n2(r.pr), r: 1, sum: 1, v: r => r.pr }, { h: 'চার্জ', f: r => n2(r.c), r: 1, sum: 1, v: r => r.c }], Object.keys(g).sort().map(k => ({ k, n: g[k].length, a: sum(g[k], t => t.amount), p: sum(g[k], t => t.principal), pr: sum(g[k], t => t.profit), c: sum(g[k], t => t.penalty) }))) }; }
-    ts.sort((a, b) => (a.date + a.samity + a.memberId).localeCompare(b.date + b.samity + b.memberId));
+    ts.sort((a, b) => String(a.samity || '').localeCompare(String(b.samity || '')) || String(a.memberId || '').localeCompare(String(b.memberId || '')) || (a.date || '').localeCompare(b.date || '')); // eKisti: সমিতি → সদস্য → তারিখ
     const D = 'আদায়ের ডিটেল';
     return { title: 'Loan Installment Receive Report', html: UI.table([SL, ...memCols(mem, 'সদস্য', false, ['আইডি', 'নাম']), ...samCols(sm, 'সমিতি', ['কোড', 'নাম']), { g: D, h: 'তারিখ', f: t => fmtD(t.date) }, { g: D, h: 'ওপেনিং', f: t => n2(t._open), r: 1 }, { g: D, h: 'মোট আদায়', f: t => n2(t.amount), r: 1, sum: 1, v: t => t.amount }, { g: D, h: 'মূলধন', f: t => n2(t.principal), r: 1, sum: 1, v: t => t.principal }, { g: D, h: 'লাভ', f: t => n2(t.profit), r: 1, sum: 1, v: t => t.profit }, { g: D, h: 'চার্জ', f: t => n2(t.penalty), r: 1, sum: 1, v: t => t.penalty || 0 }, { g: D, h: 'ক্লোজিং', f: t => n2(t._close), r: 1 }, { g: D, h: 'ইউজার', f: t => esc(t.byName || '') }], ts) };
   },

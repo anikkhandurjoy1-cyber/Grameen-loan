@@ -156,7 +156,7 @@ ReportPage({
 });
 
 // ─── ঋণ ব্যালেন্স (Member / Samity / Employee Wise Loan Balance) ───
-const LOAN_FILTER = { k: 'lt', l: 'Loan Type', t: 'select', opts: [['active', 'Active Accounts'], ['recv', 'Installment Receivable Only'], ['od', 'Installment Overdue Only'], ['rcv', 'Installment Receive Only'], ['exp', 'Expire Accounts Only'], ['closed', 'Closed Accounts Only'], ['all', 'All Accounts']] };
+const LOAN_FILTER = { k: 'lt', l: 'Loan Type', t: 'select', opts: [['recv', 'Installment Receivable Only'], ['od', 'Installment Overdue Only'], ['rcv', 'Installment Receive Only'], ['exp', 'Expire Accounts Only'], ['closed', 'Closed Accounts Only'], ['active', 'Active Accounts'], ['all', 'All Accounts']] }; // eKisti এর ক্রম, ডিফল্ট Receivable Only
 async function loanBalanceRows(f) {
   const c = await R.snaps(f, f.upto);
   const open = {}; (await Hist.snapsAt(f.branch, addDays(f.from, -1), f.samity)).forEach(s => open[s.accNo] = s);
@@ -175,8 +175,8 @@ async function loanBalanceRows(f) {
     // eKisti: Overdue = এই সময়ের আদায়যোগ্য − আদায় (ঋণাত্মক হলে ০)
     return { s, st, open: ob, due, paid: pd, od: split(s, Math.max(0, r2(due.t - pd.t))), close: balSplit(s, s.b) };
   });
-  const flt = { active: x => x.s.st !== 'closed', recv: x => x.s.st !== 'closed' && x.st.asonDue > 0, od: x => x.st.overdue > 0, rcv: x => x.paid.t > 0, exp: x => x.st.expired, closed: x => x.s.st === 'closed', all: () => true }[f.lt || 'active'];
-  rows = rows.filter(flt).sort((a, b) => a.s.samity.localeCompare(b.s.samity) || a.s.accNo.localeCompare(b.s.accNo));
+  const flt = { active: x => x.s.st !== 'closed', recv: x => x.s.st !== 'closed' && x.due.t > 0, od: x => x.st.overdue > 0, rcv: x => x.paid.t > 0, exp: x => x.st.expired, closed: x => x.s.st === 'closed', all: () => true }[f.lt || 'recv'];
+  rows = rows.filter(flt).sort((a, b) => String(a.s.m).localeCompare(String(b.s.m)) || a.s.accNo.localeCompare(b.s.accNo)); // eKisti: সদস্য আইডি অনুযায়ী
   return { rows, c };
 }
 const loanBalFilters = extra => [F.branch, LOAN_TYPE_F, F.samity, F.employee, F.member, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, ...extra];

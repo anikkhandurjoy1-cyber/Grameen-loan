@@ -550,7 +550,8 @@ ReportPage({
         if (acc) {
           if (gl.startsWith('112')) nt = (rc ? 'Loan Inst Receive ' : 'Loan Disbursement ') + mem + ' ' + acc;
           else if (gl.startsWith('31')) nt = 'Loan Inst Profit Receive ' + mem + ' ' + acc;
-          else if (gl.startsWith('21')) nt = rc ? 'Deposit Inst Receive ' + mem : 'Deposit Payment ' + mem + ' ' + acc;
+          else if (/^E\d/.test(mem)) nt = rc ? 'Employee Salary Receive' : 'Employee Salary Payment';
+          else if (gl.startsWith('21')) nt = rc ? 'Deposit Inst Receive ' + mem : 'Payment Deposit ID ' + acc;
         }
         (CashSub.det[k] = CashSub.det[k] || []).push({ n: nt, rc, py, vno: v.vno || '', id: mem || (v.ref && v.ref.memberId) || '', nm: whoName(acc, mem, v), by: v.byName || '' });
       });

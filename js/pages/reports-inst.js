@@ -379,7 +379,7 @@ ReportPage({
     const by = {}; const row = m => by[m] = by[m] || { m, dr: 0, dp: 0, inst: 0, pen: 0, fee: {} };
     ts.forEach(t => { const r = row(t.memberId); const cl = R.cls(t); if (cl === 'depRcv') r.dr += num(t.amount); if (cl === 'depPay') r.dp += num(t.amount); if (cl === 'loanRcv') { r.inst += num(t.amount); r.pen += num(t.penalty); } });
     fees.forEach(x => { const r = row(x.memberId); r.fee[x.k] = (r.fee[x.k] || 0) + x.amount; });
-    const rows = Object.values(by).filter(r => r.m).map(r => ({ ...r, feeT: sum(Object.values(r.fee)), rc: r.dr + r.inst + r.pen + sum(Object.values(r.fee)), samity: (c.mem[r.m] || [])[1] || '' })).sort((a, b) => a.samity.localeCompare(b.samity) || a.m.localeCompare(b.m));
+    const rows = Object.values(by).filter(r => r.m).map(r => ({ ...r, feeT: sum(Object.values(r.fee)), rc: r.dr + r.inst + r.pen + sum(Object.values(r.fee)), samity: (c.mem[r.m] || [])[1] || '' })).sort((a, b) => a.m.localeCompare(b.m)); // eKisti: সদস্য আইডি অনুযায়ী
     const fe = k => ({ g: 'Fee & Charges', h: { admission: 'Admission', passbook: 'Passbook', closing: 'Closing', form: 'Form', insurance: 'Insurance', document: 'Document', cheque: 'Cheque Fee' }[k], f: r => n2(r.fee[k]), r: 1, sum: 1, v: r => r.fee[k] || 0 });
     return { title: 'Collection Summary Report', html: UI.table([SL, { h: 'Member Details', f: r => r.m + ' - ' + R.name(c.mem, r.m) }, { h: 'Samity Details', f: r => esc(r.samity.slice(-4) + '-' + ((c.sm[r.samity] || {}).name || '')) }, { h: 'Field Officer', f: r => esc((en(c.fo(r.samity)) || '').replace(/^\d+ - /, '')) },
       { g: 'Total', h: 'Receive', f: r => n2(r.rc), r: 1, sum: 1, v: r => r.rc }, { g: 'Total', h: 'Payment', f: r => n2(r.dp), r: 1, sum: 1, v: r => r.dp },
