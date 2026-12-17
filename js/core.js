@@ -702,10 +702,8 @@ async function loadPermissions() {
   let pages = [];
   if (App.user.group) { const g = await db.collection('permGroups').doc(App.user.group).get(); if (g.exists) pages = g.data().pages || []; }
   if (Array.isArray(App.user.pages) && App.user.pages.length) pages = App.user.pages; // ইউজার-ভিত্তিক ওভাররাইড
-  // eKisti এর মত — সব কর্মী সব রিপোর্ট দেখতে পারবে (ডেটা নিজের শাখার মধ্যেই সীমিত থাকে: allowedBranches)
-  let rpt = [];
-  try { rpt = MENU.flatMap(g => (g.items || []).map(i => i[1])).filter(p => /^rpt/.test(p)); } catch (e) {}
-  App.user._pages = [...new Set([...pages, ...rpt, 'dashboard', 'home', 'profile'])];
+  // শুধু যেটুকু পারমিশন দেওয়া (গ্রুপ বা ইউজার) — রিপোর্টও টিক দেওয়া থাকলেই দেখবে, বাড়তি কিছু না
+  App.user._pages = [...new Set([...pages, 'dashboard', 'home', 'profile'])];
 }
 async function onSignedIn(fbUser, refresh) {
   const ud = await db.collection('users').doc(fbUser.uid).get();
