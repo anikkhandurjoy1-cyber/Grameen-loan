@@ -301,3 +301,8 @@ table tfoot td{background:#E7F0EC;color:var(--pine)}
 /* বকেয়া লাল, আদায় সবুজ */
 td.t-od,td.t-od b{color:#dc2626!important;font-weight:700}
 td.t-rc,td.t-rc b{color:#15803d!important;font-weight:600}
+/* eKisti ধাঁচের সেকশন হেডার (ঋণ আবেদন) */
+.ek-sec{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.2px;color:#1e3a5f;font-size:16px;margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid #e5e7eb;text-transform:uppercase}
+.ek-ic{width:32px;height:32px;border-radius:8px;background:#1e40af;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:16px;flex:none}
+.adv-f{margin:6px 0 4px}.adv-f>summary{cursor:pointer;font-weight:700;color:var(--primary);padding:4px 0}
+.ml-act{display:flex;flex-wrap:wrap;gap:4px;min-width:260px}.ml-act .btn{white-space:nowrap}

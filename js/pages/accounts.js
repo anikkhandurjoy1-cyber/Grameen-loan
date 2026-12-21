@@ -336,13 +336,41 @@ const LoanOpen = {
 };
 
 // ── ঋণ আবেদন / প্রস্তাব ──
+// eKisti "Loan Proposal" এর মতো — ৩টা অংশ, ২ কলাম, জামিনদারের ঘর ফর্মেই
+const PROP_GUAR = [{ k: 'g_memberId', l: 'Member ID' }, { k: 'g_blockAcc', l: 'Deposit Account (Block)', t: 'select', opts: [['', '------------']] }, { k: 'g_serial', l: 'Guarantor Serial' }, { k: 'g_name', l: 'Guarantor Name *' }, { k: 'g_relation', l: 'Relation With Member' }, { k: 'g_mobile', l: 'Mobile Number*' },
+  { k: 'g_sex', l: 'Gender', t: 'select', opts: GENDER }, { k: 'g_father', l: 'Father Name' }, { k: 'g_mother', l: 'Mother Name' }, { k: 'g_nid', l: 'Nid No' }, { k: 'g_presentAddr', l: 'Pressent Address' }, { k: 'g_permAddr', l: 'Permanent Address' },
+  { k: 'g_dob', l: 'Birth Date', t: 'date' }, { k: 'g_religion', l: 'Religion', t: 'select', opts: RELIGION }, { k: 'g_blood', l: 'Blood Group', t: 'select', opts: BLOOD }, { k: 'g_education', l: 'Education', t: 'select', opts: EDU }, { k: 'g_marital', l: 'Martial Status', t: 'select', opts: MARITAL }];
+const ekSec = (ic, t) => `<div class="ek-sec"><span class="ek-ic">${ic}</span>${t}</div>`;
 App.page('loanProposal', {
   title: 'ঋন আবেদন', icon: '📝',
-  render: () => UI.card('', UI.grid(LoanForm.fields({ proposal: true }), 3) + MemberCard.html() + SubList.render('guarantor', '🤝 জামিনদার') + '<div class="oldguar"></div>' + `<div class="actions">${UI.btn('Submit Application', 'Proposal.save(this)', 'btn-success')}</div>`),
-  init: el => LoanForm.bind(el, { proposal: true }),
+  render: () => {
+    const fs = LoanForm.fields({ proposal: true }).filter(Boolean).filter(f => f.t !== 'hr' && f.k !== 'blockAmt').map(f => ['formFee', 'healthFee', 'riskFee', 'docFee', 'lockerFee', 'othersFee'].includes(f.k) ? { ...f, ro: 0 } : f);
+    const by = k => fs.find(f => f.k === k);
+    const A = ['branch', 'type', 'member', 'samityName', 'openDate', 'purpose', 'principal', 'blockAcc'].map(by).filter(Boolean);
+    const B = ['freq', 'setting', 'calcInst', 'instAmount', 'extra', 'lastInst', 'actualN', 'rate', 'profit', 'totalRepay', 'firstDate', 'expDate'].map(by).filter(Boolean)
+      .concat([{ k: 'payLedger', l: 'Payment Type', t: 'select', req: 1 }], ['formFee', 'healthFee', 'riskFee', 'docFee', 'lockerFee', 'othersFee'].map(by).filter(Boolean));
+    return `<div class="ek-form">` + UI.card('', ekSec('📄', 'LOAN APPLICATION DETAILS') + UI.grid(A, 2) + MemberCard.html()) + UI.card('', ekSec('🧮', 'PROFIT CALCULATION &amp; REPAYMENT DETAILS') + UI.grid(B, 2))
+      + UI.card('', ekSec('🤝', 'ADD GUARANTOR INFORMATION') + `<div class="pg-form">${UI.grid(PROP_GUAR, 2)}</div><div class="actions" style="justify-content:flex-start">${UI.btn('Add Guarantor', 'Proposal.addG(this)', 'btn-primary')}</div><div class="sublist" data-sub="guarantor"></div><div class="oldguar"></div>`)
+      + `<div class="actions">${UI.btn('Submit Application', 'Proposal.save(this)', 'btn-success')}</div></div>`;
+  },
+  init: async el => {
+    await LoanForm.bind(el, { proposal: true });
+    // জামিনদারের সদস্য আইডি দিলে তথ্য ও সঞ্চয় হিসাব আপনাআপনি
+    UI.el(el, 'g_memberId').addEventListener('change', async () => {
+      const id = UI.el(el, 'g_memberId').value.trim(); if (!id) return; const mem = await Data.member(id); if (!mem) return toast('সদস্য পাওয়া যায়নি', 'error');
+      UI.set(el, { g_name: mem.name, g_mobile: mem.mobile, g_father: mem.father, g_mother: mem.mother, g_nid: mem.nid, g_presentAddr: mem.presentAddr, g_permAddr: mem.permAddr, g_sex: mem.sex, g_dob: mem.dob, g_religion: mem.religion, g_blood: mem.blood, g_education: mem.education, g_marital: mem.marital });
+      const accs = await Data.accountsOf(mem.branch || UI.el(el, 'branch').value, id, 'dep'); UI.fill(UI.el(el, 'g_blockAcc'), accs.filter(a => a.status !== 'closed'), a => a.accNo, a => a.accNo + ' - ' + typeName(a.kind, a.type), '------------');
+    });
+  },
 });
 const PROPOSAL_ST = ['Pending Review', 'Review Completed', 'Approved', 'Disbursed', 'Reject', 'Disbursed Cancel'];
 const Proposal = {
+  addG(btn) {
+    const el = $('#page-loanProposal'); const g = {}; PROP_GUAR.forEach(f => { const v = UI.el(el, f.k).value; g[f.k.slice(2)] = typeof v === 'string' ? v.trim() : v; });
+    if (!g.name) return toast('Guarantor Name দিন', 'error'); if (!g.mobile) return toast('Mobile Number দিন', 'error');
+    const box = $('[data-sub="guarantor"]', el); box._items = [...(box._items || []), g]; SubList.draw(box);
+    PROP_GUAR.forEach(f => { UI.el(el, f.k).value = ''; }); toast('✅ জামিনদার যোগ হয়েছে');
+  },
   save(btn) {
     const el = $('#page-loanProposal');
     return guard(btn, async () => {

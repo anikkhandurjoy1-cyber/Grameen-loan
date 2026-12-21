@@ -38,6 +38,7 @@ App.page('memberAdd', {
       await new Promise(r => setTimeout(r, 300));
       UI.set(el, { ...m, ...(m.nominee ? { nomName: m.nominee.name, nomFather: m.nominee.father, nomMother: m.nominee.mother, nomPhone: m.nominee.phone, nomRelation: m.nominee.relation, nomNid: m.nominee.nid, nomAddr: m.nominee.address } : {}) });
       ['share', 'admitFee', 'passbookFee', 'branch', 'samity'].forEach(k => { const e = UI.el(el, k); e.readOnly = true; e.disabled = true; });
+      if (p.doc) setTimeout(() => { const c = [...$$('.card', el)].find(x => /সদস্য নথি/.test(x.textContent)); c && c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 400); // Edit Document
     }
   },
 });
@@ -142,10 +143,28 @@ const Member = {
 // ── সদস্য তালিকা ──
 App.page('memberList', {
   title: 'সদস্য তালিকা', icon: '📋',
-  render: () => `<div class="report-filter">${UI.grid([{ ...F.branch, l: 'শাখার নাম' }, { ...F.samity, l: 'সমিতির নাম' }, { k: 'name', l: 'সদস্যের নাম' }, { k: 'mobile', l: 'সদস্যের ফোন' }, { k: 'id', l: 'সদস্য আইডি' }, { k: 'nid', l: 'সদস্যের এনআইডি' }, { k: 'status', l: 'সদস্যের অবস্থা', t: 'select', opts: [['', 'All'], ['active', 'Active'], ['inactive', 'Inactive'], ['closed', 'Closed'], ['pending', 'Pending']] }], 4)}
+  render: () => `<div class="report-filter">${UI.grid([{ ...F.branch, l: 'শাখার নাম' }, { ...F.samity, l: 'সমিতির নাম' }, { k: 'name', l: 'সদস্যের নাম' }, { k: 'mobile', l: 'সদস্যের ফোন' }, { k: 'id', l: 'সদস্য আইডি' }, { k: 'nid', l: 'সদস্যের এনআইডি' }, { k: 'status', l: 'সদস্যের অবস্থা', t: 'select', opts: [['', 'All'], ['active', 'Active'], ['inactive', 'Inactive'], ['closed', 'Closed'], ['pending', 'Pending']] }], 4)}<details class="adv-f"><summary>অ্যাডভান্স ফিল্টার</summary>${UI.grid([{ k: 'employee', l: 'ফিল্ড অফিসার', t: 'select' }, { k: 'nextVisit', l: 'পরবর্তী ভিজিটের তারিখ', t: 'date' }], 4)}</details>
     <div class="filter-actions">${UI.btn('সদস্য খুঁজুন', 'MemberList.search(this)')}${UI.btn('প্রিন্ট', 'MemberList.print()', 'btn-outline')}${UI.btn('Excel', 'MemberList.excel()', 'btn-outline')}</div></div><div class="card ml"></div>`,
-  init: async el => { await Pick.branch(el, 'branch'); await Pick.samity(el, 'samity', 'branch'); MemberList.search(); },
+  init: async el => { await Pick.branch(el, 'branch'); await Pick.samity(el, 'samity', 'branch'); await Pick.employee(el, 'employee', 'branch', { blank: '— সব —' }).catch(() => {}); MemberList.search(); },
 });
+// সদস্য ভিজিট (eKisti: Add Visiting info / Visiting History / Check In / Update Location)
+const MemberVisit = {
+  async add(id) {
+    const m = await Data.member(id); if (!m) return;
+    const md = UI.modal('➕ Add Visiting Info — ' + esc(m.name) + ' (' + id + ')', UI.grid([{ k: 'date', l: 'Visiting Date', t: 'date', req: 1 }, { k: 'nextDate', l: 'Next Visiting Date', t: 'date' }, { k: 'note', l: 'Visiting Note / মন্তব্য', t: 'textarea', span: 2 }], 2), UI.btn('Save', 'void 0', 'btn-success', 'id="mvOk"'));
+    UI.el(md, 'date').value = await businessDate();
+    $('#mvOk', md).onclick = () => guard($('#mvOk', md), async () => { UI.validate(md); const f = UI.get(md);
+      await db.collection('memberVisits').add({ memberId: id, branch: m.branch || App.branch, samity: m.samity || '', type: 'visit', date: f.date, nextDate: f.nextDate || '', note: f.note || '', by: App.user.userId, at: FV.serverTimestamp() });
+      md.remove(); toast('✅ ভিজিট তথ্য সংরক্ষণ হয়েছে'); });
+  },
+  async list(id) {
+    const vs = (await db.collection('memberVisits').where('memberId', '==', id).get()).docs.map(d => d.data()).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    UI.modal('🗂️ Visiting History — ' + id, UI.table([{ h: '#', f: r => vs.indexOf(r) + 1 }, { h: 'ধরন', f: r => r.type === 'checkin' ? 'Check In' : r.type === 'location' ? 'Location Update' : 'Visit' }, { h: 'তারিখ', f: r => fmtD(r.date) }, { h: 'পরবর্তী ভিজিট', f: r => fmtD(r.nextDate) }, { h: 'মন্তব্য', f: r => esc(r.note || '') }, { h: 'লোকেশন', f: r => r.lat ? `<a target="_blank" href="https://maps.google.com/?q=${r.lat},${r.lng}">ম্যাপ</a>` : '' }, { h: 'ইউজার', f: r => esc(r.by || '') }], vs, { empty: 'কোনো ভিজিট নেই' }));
+  },
+  pos() { return new Promise((ok, no) => { if (!navigator.geolocation) return no(new Error('এই ডিভাইসে লোকেশন নেই')); navigator.geolocation.getCurrentPosition(p => ok(p.coords), e => no(new Error('লোকেশন অনুমতি দিন')), { enableHighAccuracy: true, timeout: 15000 }); }); },
+  checkin(id, btn) { return guard(btn, async () => { const c = await MemberVisit.pos(); const m = await Data.member(id) || {}; await db.collection('memberVisits').add({ memberId: id, branch: m.branch || App.branch, samity: m.samity || '', type: 'checkin', date: await businessDate(), lat: c.latitude, lng: c.longitude, acc: c.accuracy, by: App.user.userId, at: FV.serverTimestamp() }); toast('✅ Check In হয়েছে'); }); },
+  loc(id, btn) { return guard(btn, async () => { const c = await MemberVisit.pos(); if (!confirm(`এই সদস্যের লোকেশন আপডেট করবেন?\n${c.latitude.toFixed(6)}, ${c.longitude.toFixed(6)}`)) return; await db.collection('members').doc(id).update({ lat: c.latitude, lng: c.longitude, locAt: FV.serverTimestamp() }); const m = await Data.member(id) || {}; await db.collection('memberVisits').add({ memberId: id, branch: m.branch || App.branch, type: 'location', date: await businessDate(), lat: c.latitude, lng: c.longitude, by: App.user.userId, at: FV.serverTimestamp() }); toast('✅ লোকেশন আপডেট হয়েছে'); }); },
+};
 const MemberList = {
   cols(full) {
     const c = [
@@ -165,13 +184,21 @@ const MemberList = {
     return guard(btn, async () => {
       const f = UI.get($('.report-filter', el));
       let rows, full = false;
-      if (f.samity) { rows = (await db.collection('members').where('samity', '==', f.samity).get()).docs.map(d => ({ id: d.id, ...d.data() })); full = true; }
-      else if (f.id) { const m = await Data.member(f.id); rows = m ? [m] : []; full = true; }
+      const fid = String(f.id || '').trim();
+      if (fid) { // আইডি দিয়ে খুঁজলে সমিতি/শাখা যাই থাকুক সরাসরি খুঁজবে; পুরো বা আংশিক (শেষের অংশ) আইডি দুটোই চলবে
+        const m = await Data.memberFresh(fid).catch(() => null) || await Data.member(fid).catch(() => null);
+        rows = m ? [{ ...m, id: m.id || m.memberId || fid }] : (await Data.members(f.branch)).filter(r => String(r.id || r.memberId || '').includes(fid)); full = true; }
+      else if (f.samity) { rows = (await db.collection('members').where('samity', '==', f.samity).get()).docs.map(d => ({ id: d.id, ...d.data() })); full = true; }
       else rows = await Data.members(f.branch);
-      rows = rows.filter(r => (!f.name || (r.name || '').toLowerCase().includes(f.name.toLowerCase())) && (!f.mobile || (r.mobile || '').includes(f.mobile)) && (!f.id || r.id.includes(f.id)) && (!f.nid || (r.nid || '').includes(f.nid)) && (!f.status || (r.status || 'active') === f.status))
+      full = true; // eKisti: সব কলাম সবসময়
+      if (f.employee) { const sm = {}; (await Data.samities(f.branch).catch(() => [])).forEach(x => sm[x.code || x.id] = x); rows = rows.filter(r => (sm[r.samity] || {}).foId === f.employee); }
+      if (f.nextVisit) { const vs = (await db.collection('memberVisits').where('nextDate', '==', f.nextVisit).get()).docs.map(d => d.data().memberId); rows = rows.filter(r => vs.includes(String(r.id || r.memberId))); }
+      rows = rows.map(r => ({ ...r, id: String(r.id || r.memberId || '') })); { const al = allowedBranches(); if (al) rows = rows.filter(r => !r.branch || al.includes(String(r.branch))); }
+      rows = rows.filter(r => (!f.name || (r.name || '').toLowerCase().includes(f.name.toLowerCase())) && (!f.mobile || (r.mobile || '').includes(f.mobile)) && (!fid || r.id.includes(fid)) && (!f.nid || (r.nid || '').includes(f.nid)) && (!f.status || (r.status || 'active') === f.status))
         .sort((a, b) => a.id.localeCompare(b.id));
       el._rows = rows; el._full = full;
-      const cols = [...MemberList.cols(full), { h: 'Action', f: r => `<span class="list-actions">${UI.btn('👁️', `MemberList.view('${r.id}')`, 'btn-outline btn-sm')}${UI.btn('✏️', `App.go('memberAdd',{edit:'${r.id}'})`, 'btn-outline btn-sm')}${UI.btn('🖨️', `Member.printForm('${r.id}')`, 'btn-outline btn-sm')}</span>` }];
+      // eKisti এর মতো Action বাটন
+      const cols = [...MemberList.cols(full), { h: 'Action', f: r => `<span class="list-actions ml-act">${UI.btn('📈 360 Details', `MemberList.view('${r.id}')`, 'btn-outline btn-sm')}${UI.btn('Edit', `App.go('memberAdd',{edit:'${r.id}'})`, 'btn-info btn-sm')}${UI.btn('Edit Document', `App.go('memberAdd',{edit:'${r.id}',doc:1})`, 'btn-secondary btn-sm')}${UI.btn('Admission Form', `Member.printForm('${r.id}')`, 'btn-dark btn-sm')}${UI.btn('Add Visiting info', `MemberVisit.add('${r.id}')`, 'btn-warning btn-sm')}${UI.btn('Visiting History', `MemberVisit.list('${r.id}')`, 'btn-dark btn-sm')}${UI.btn('📍 Check In', `MemberVisit.checkin('${r.id}',this)`, 'btn-success btn-sm')}${UI.btn('📍 Update Location', `MemberVisit.loc('${r.id}',this)`, 'btn-success btn-sm')}</span>` }];
       $('.ml', el).innerHTML = `<div class="mini">মোট সদস্য: ${rows.length}${full ? '' : ' — বিস্তারিত কলামের জন্য সমিতি বাছাই করুন'}</div>` + UI.table(cols, rows.slice(0, 2000));
     });
   },
