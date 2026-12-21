@@ -387,6 +387,30 @@ ReportPage({
   run: async (f, mode) => {
     if (mode === 'all') { f = { ...f, btype: 'all' }; mode = ''; }
     const bs = await GLX.branchesFor(f);
+    // eKisti: Income / Expense Statement = প্রতিটি আয়/ব্যয় এন্ট্রি আলাদা লাইনে (লেজার, তারিখ, বিবরণ, ইউজার, সময়, Credit, Debit)
+    if (mode === 'inc' || mode === 'exp') {
+      const inc = mode === 'inc', lm = await Data.ledgerMap(); const aix = {}, mix = {};
+      for (const b of bs) { try { Object.assign(aix, await Data.accIdx(b)); Object.assign(mix, await Data.memberIdx(b)); } catch (e) {} }
+      const tsec = v => (v.on && (v.on.seconds || (v.on.toDate && v.on.toDate().getTime() / 1000))) || 0;
+      const tStr = v => { const s0 = tsec(v); if (!s0) return fmtD(v.date); const d = new Date(s0 * 1000); let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return fmtD(v.date) + ' ' + String(h).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + ap; };
+      const out = [];
+      for (const b of bs) {
+        const vs = (await Data.vouchers(b, f.from, f.upto)).filter(v => v.status === 'posted' && !/ওপেনিং|Migration/i.test(v.narration || ''));
+        vs.forEach(v => (v.lines || []).forEach(l => {
+          const c = String(l.gl); if (c[0] !== (inc ? '3' : '4')) return; const cr = num(l.cr), dr = num(l.dr); if (!cr && !dr) return;
+          const acc = l.accNo || (v.lines.find(x => x.accNo) || {}).accNo || ''; const mem = (acc && (aix[acc] || [])[0]) || (v.ref && v.ref.memberId) || ''; const nm = (aix[acc] || [])[5] || (mix[mem] || [])[0] || '';
+          const L = (lm[c] || {}).name || c; let d;
+          const FD = { '32000001': 'Form Fee for Loan Application ', '32000003': 'Admission fee for Member : ', '32000006': 'Passbook fee for Member : ' };
+          if (inc) d = !mem ? (v.narration || L) : c.startsWith('31') ? 'Profit Posting Member ID : ' + mem : (FD[c] || L + ' for Member : ') + mem;
+          else { const n = String(v.narration || ''), m2 = n.split(' — '); d = /^Expense Entry/.test(n) ? (m2.length > 2 ? m2.slice(2).join(' — ') : 'Expense Entry') : (n || 'Expense Entry'); }
+          void nm;
+          out.push({ c, L, date: v.date, d, by: v.byName || '', t: tStr(v), ts: tsec(v), cr, dr });
+        }));
+      }
+      out.sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.ts - b.ts);
+      const z = x => x ? amt(x) : '0';
+      return { title: inc ? 'Income Statement Report' : 'Expenditure Statement Report', html: UI.table([SL, { h: 'Ledger Code', f: r => r.c }, { h: 'Ledger Name', f: r => esc(r.L) }, { h: 'Date', f: r => fmtD(r.date) }, { h: 'Transaction Details', f: r => esc(r.d) }, { h: 'Posting User', f: r => esc(r.by) }, { h: 'Posting Time', f: r => r.t }, { h: 'Credit', f: r => z(r.cr), r: 1, sum: 1, v: r => r.cr }, { h: 'Debit', f: r => z(r.dr), r: 1, sum: 1, v: r => r.dr }], out, { totalLabel: 'Total :', noTone: true }) };
+    }
     if (f.grp === 'date') {
       const byD = await GLX.range(bs, f.from, f.upto, true);
       const rows = Object.keys(byD).sort().map(d => { const x = byD[d]; let inc = 0, exp = 0; Object.entries(x).forEach(([c, v]) => { if (c[0] === '3') inc += num(v.cr) - num(v.dr); if (c[0] === '4') exp += num(v.dr) - num(v.cr); }); return { d, inc: r2(inc), exp: r2(exp), net: r2(inc - exp) }; }).filter(r => r.inc || r.exp);
