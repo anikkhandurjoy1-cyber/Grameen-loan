@@ -297,3 +297,7 @@ table tfoot td{background:#E7F0EC;color:var(--pine)}
   .hdr-info #hdrBranch::before{content:'🔄 ';font-size:11px}
   #hdrDate{line-height:1.15}
 }
+
+/* বকেয়া লাল, আদায় সবুজ */
+td.t-od,td.t-od b{color:#dc2626!important;font-weight:700}
+td.t-rc,td.t-rc b{color:#15803d!important;font-weight:600}

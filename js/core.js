@@ -356,7 +356,13 @@ const UI = {
       let lead = 0; while (lead < cols.length && !cols[lead].sum) lead++;
       foot = `<tfoot><tr>${lead ? `<td colspan="${lead}" class="r"><b>${opts.totalLabel || 'Total :'}</b></td>` : ''}${cols.slice(lead, opts.fullFoot ? cols.length : Math.max(lead + 1, cols.map((c, ci) => c.sum || c.tot ? ci + 1 : 0).reduce((m, x) => Math.max(m, x), 0))).map(c => `<td class="${c.r ? 'r' : ''}"><b>${c.tot ? c.tot(rows) : c.sum ? (c.int ? sum(rows, r => num(c.v ? c.v(r) : c.f(r))) : amt(sum(rows, r => num(c.v ? c.v(r) : c.f(r))))) : ''}</b></td>`).join('')}</tr></tfoot>`;
     }
-    return `<div class="table-wrap"><table class="${opts.cls || ''}"><thead>${thead}</thead><tbody>${rows.length ? rows.map((r, ri) => `<tr${opts.rowCls ? ` class="${opts.rowCls(r) || ''}"` : ''}>${cols.map(c => { const v = c.sl ? ri + 1 : c.f(r); return `<td class="${c.r ? 'r' : c.sl ? 'c' : ''}">${v == null ? '' : v}</td>`; }).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length}" class="empty">${opts.empty || 'কোনো তথ্য নেই'}</td></tr>`}</tbody>${foot}</table></div>`;
+    // সব রিপোর্টে: বকেয়া/Overdue লাল, আদায়/Receive সবুজ (শূন্য হলে সাধারণ)
+    const tone = cols.map(c => { if (!c.r || opts.noTone) return ''; const t = path(c).join(' ');
+      const rc = /receive|recover|collection|আদায়|সংগ্রহ|paid|deposit amount|\bgot\b/i.test(t) && !/receivable|আদায়যোগ্য|target|লক্ষ্য/i.test(t);
+      const od = /overdue|over due|বকেয়া|মেয়াদ ?উত্তীর্ণ|todays due|today'?s due|total due|due amount|penalty due|^od$|\bOD\b/i.test(t);
+      return rc ? 't-rc' : od ? 't-od' : ''; });
+    const nz = v => { const x = String(v == null ? '' : v).replace(/<[^>]*>/g, '').replace(/[,\s()]/g, ''); return x !== '' && !/^-?0*(\.0+)?$/.test(x) && !isNaN(parseFloat(x)); };
+    return `<div class="table-wrap"><table class="${opts.cls || ''}"><thead>${thead}</thead><tbody>${rows.length ? rows.map((r, ri) => `<tr${opts.rowCls ? ` class="${opts.rowCls(r) || ''}"` : ''}>${cols.map((c, ci) => { const v = c.sl ? ri + 1 : c.f(r); return `<td class="${c.r ? 'r' : c.sl ? 'c' : ''}${tone[ci] && nz(v) ? ' ' + tone[ci] : ''}">${v == null ? '' : v}</td>`; }).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length}" class="empty">${opts.empty || 'কোনো তথ্য নেই'}</td></tr>`}</tbody>${foot}</table></div>`;
   },
   btn(label, onclick, cls = 'btn-primary', attrs = '') { return `<button class="btn ${cls}" ${attrs} onclick="${onclick}">${label}</button>`; },
   card(title, body, extra = '') { return `<div class="card">${title ? `<div class="card-title">${title}${extra}</div>` : ''}${body}</div>`; },
@@ -562,6 +568,7 @@ body{font-family:'Hind Siliguri',Arial,sans-serif;color:#000;margin:0;background
   .pb-sec table.pb-t{margin:0;border-left:0;border-right:0}.pb-t th{background:var(--l)!important;color:var(--c)!important;border-color:color-mix(in srgb,var(--c) 35%,#fff)!important}.pb-t tbody tr:nth-child(even) td{background:#fafafa}
   .pb-mem{--c:#0f766e;--l:#ecfdf5}.pb-sav{--c:#15803d;--l:#f0fdf4}.pb-dps{--c:#7c3aed;--l:#f5f3ff}.pb-fdr{--c:#b45309;--l:#fffbeb}.pb-share{--c:#0369a1;--l:#f0f9ff}.pb-loan{--c:#c2410c;--l:#fff7ed}
   .pb-ok{color:#15803d}.pb-bad{color:#dc2626}.pb-bal{color:#1d4ed8}
+  td.t-od,td.t-od b{color:#dc2626!important;font-weight:700}td.t-rc,td.t-rc b{color:#15803d!important;font-weight:600}
   .info-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 10px;margin:10px 0 14px}.info-item label{font-weight:700;font-size:15px;display:block}.info-item label:after{content:' :'}.info-item p{margin:2px 0 0;font-size:15px}.pb-h{text-align:center;font-size:17px;margin:10px 0 4px}
   .pf{font-size:10px;color:#555;margin-top:10px}.btnp{display:block;width:100%;background:#337ab7;color:#fff;border:0;padding:10px;font-size:15px;margin-top:14px;cursor:pointer;text-transform:uppercase}
   .ig5 p,.ig5 p:nth-child(3n),.ig5 p:nth-child(3n+2){width:20%!important;text-align:left!important}
@@ -624,7 +631,7 @@ App.go = function (id, params) {
 App.canSee = function (id) {
   if (!App.user) return false;
   if (isAdmin()) return true;
-  if (id === 'empPay') return false; // কর্মচারী পেমেন্ট — শুধু Super Admin (ম্যানেজারও না)
+  // কর্মচারী পেমেন্ট: Super Admin সবসময়; অন্য কেউ শুধু Admin টিক দিলে (গ্রুপ/ইউজার পারমিশনে) — আপনাআপনি কেউ পায় না
   const p = App.pages[id]; if (p && p.always) return true;
   const pages = App.user._pages; // গ্রুপ + ইউজার পারমিশন মিলিয়ে
   return !pages || pages.includes(id);

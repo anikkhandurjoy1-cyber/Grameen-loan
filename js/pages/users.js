@@ -145,11 +145,13 @@ const Users = {
 };
 App.page('userList', {
   title: 'ইউজার তালিকা', icon: '👥',
-  render: () => `<div class="report-filter">${UI.grid([{ k: 'branch', l: 'Branch Name', t: 'select' }, { k: 'q', l: 'User ID / নাম' }], 4)}<div class="filter-actions">${UI.btn('Search User', "App.render('userList')")}</div></div><div class="card ul"></div>`,
+  render: () => `<div class="report-filter">${UI.grid([{ k: 'branch', l: 'Branch Name', t: 'select' }, { k: 'q', l: 'User ID / নাম' }], 4)}<div class="filter-actions">${UI.btn('Search User', "App._ul=UI.get($('#page-userList'));App.render('userList')")}</div></div><div class="card ul"></div>`,
   init: async el => {
     await Pick.branch(el, 'branch', { all: true });
+    // eKisti: যে শাখা বাছাই করা, শুধু সেই শাখার ইউজার (প্রথমবার বর্তমান শাখা)
+    const keep = App._ul || { branch: App.branch || '', q: '' }; App._ul = null; UI.el(el, 'branch').value = keep.branch || ''; UI.el(el, 'q').value = keep.q || '';
     const f = UI.get(el); let rows = (await db.collection('users').get()).docs.map(d => ({ id: d.id, ...d.data() }));
-    if (f.branch) rows = rows.filter(r => r.branch === f.branch || (r.branches || []).includes(f.branch));
+    if (f.branch) rows = rows.filter(r => String(r.branch || '') === String(f.branch));
     if (f.q) rows = rows.filter(r => (r.userId + ' ' + r.name).toLowerCase().includes(f.q.toLowerCase()));
     $('.ul', el).innerHTML = UI.table([
       { h: 'Branch Code', f: r => r.branch || 'সব' }, { h: 'Employee ID', f: r => r.empId || '' }, { h: 'Name', f: r => esc(r.name || '') }, { h: 'User Name', f: r => esc(r.userId || r.email) },
