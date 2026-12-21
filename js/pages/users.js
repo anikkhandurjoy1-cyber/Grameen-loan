@@ -17,7 +17,7 @@ const USER_FIELDS = [
   { k: 'vpay', l: 'Voucher Payment Limit', t: 'number', v: 0 }, { k: 'cash', l: 'Total Cash Limit', t: 'number', v: 0 }, { k: 'mobile', l: 'Mobile Number' },
   { k: 'email', l: 'Email Address' },
   { k: 'saleDue', l: 'Maximum Sales Due Amount', t: 'number', v: 0 }, { k: 'saleDisc', l: 'Maximum Sales Discount Amount', t: 'number', v: 0 }, { k: 'saleDiscRate', l: 'Maximum Sales Discount Rate', t: 'number', v: 0 },
-  { t: 'html', span: 3, html: '<div class="form-group"><label>Branch Permissions (অতিরিক্ত শাখা)</label><select data-k="branches" multiple size="4"></select></div>' },
+  { t: 'html', span: 3, html: '<div class="form-group"><label>Branch Permissions (এই শাখাগুলোতেই কাজ করতে পারবে)</label><select data-k="branches" multiple size="4"></select></div>' },
   { k: 'hideBal', l: 'Hide Account Balance', t: 'checkbox' }, { k: 'controlling', l: 'Controlling Office User', t: 'checkbox' }, { k: 'bm', l: 'Branch Manager', t: 'checkbox' }, { k: 'backDate', l: 'Back Date Posting', t: 'checkbox' },
   { k: 'salePriceEdit', l: 'Edit Sales Price', t: 'checkbox' }, { k: 'salePriceReduce', l: 'Allow Sales Price Reduce', t: 'checkbox' }, { k: 'purchaseView', l: 'Allow Purchase Price View', t: 'checkbox' }, { k: 'agentMgr', l: 'Agent Manager', t: 'checkbox' }, // eKisti এর ৮টা অপশন
 ];

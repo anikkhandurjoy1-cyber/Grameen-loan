@@ -133,7 +133,7 @@ const isBM = () => App.user && (isAdmin() || App.user.group === 'Branch Manager'
 const canBackDate = () => App.user && (isAdmin() || (App.user.flags || {}).backDate);
 const allowedBranches = () => {
   if (!App.user) return [];
-  if (isAdmin() || (App.user.flags || {}).controlling) return null; // সব শাখা
+  if (isAdmin()) return null; // শুধু Super Admin সব শাখা — বাকিরা শুধু Admin যে শাখা দিয়েছে (নিজের শাখা + Branch Permissions)
   return [...new Set([App.user.branch, ...(App.user.branches || [])].filter(Boolean))];
 };
 
