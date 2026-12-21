@@ -460,7 +460,22 @@ ReportPage({
 });
 ReportPage({
   id: 'rptFieldOfficer', title: 'ফিল্ড অফিসার রিপোর্ট', printLabel: 'প্রিন্ট রিপোর্ট', landscape: true, filters: [F.branch, F.btype, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, F.samity, F.employee, { ...R.GROUP, opts: [['employee', 'Employee'], ['center', 'Center'], ['member', 'Member'], ['branch', 'Branch']] }],
-  run: async f => { const grp = f.grp || 'employee'; const { rows } = await dcrRows(f, grp); const lab = await R.glabel(grp, [f.branch]); return { title: 'Field Officer Collection Summary', html: UI.table(dcrCols(lab, { employee: 'ফিল্ড অফিসার', center: 'সমিতির নাম', member: 'সদস্য', branch: 'শাখা' }[grp]), rows) }; },
+  // eKisti "Field Officers Report": শুরুতে অবস্থা → সময়ের মধ্যে পারফরমেন্স → বর্তমান অবস্থান
+  run: async f => {
+    const grp = f.grp || 'employee'; const { rows, lab } = await perfRows(f, grp);
+    const parts = k => { const t = String(lab(k) || k); const m = t.match(/^(\S+)\s*-\s*(.*)$/); return m ? [m[1], m[2]] : [String(k).slice(-6), t]; };
+    const G0 = 'মাসের শুরুতে অবস্থা (রিপোর্ট অনুযায়ী )', G1 = 'নির্ধারিত সময়ের মধ্যে (পারফরমেন্স)', G2 = 'বর্তমান অবস্থান ( রিপোর্ট অনুযায়ী)';
+    const FH = { employee: 'ফিল্ড অফিসার', center: 'সমিতি', member: 'সদস্য', branch: 'শাখা' }[grp];
+    const blk = (g, sd) => [{ g, h: 'সদস্য', f: r => r[sd].mem.size, r: 1, sum: 1, int: 1, v: r => r[sd].mem.size }, { g, h: 'সঞ্চয় স্থিতি', f: r => n2(r[sd].dep), r: 1, sum: 1, v: r => r[sd].dep }, { g, h: 'ঋণী সংখ্যা', f: r => r[sd].bn, r: 1, sum: 1, int: 1, v: r => r[sd].bn }, { g, h: 'ঋণ স্থিতি', f: r => n2(r[sd].lb), r: 1, sum: 1, v: r => r[sd].lb }, { g, h: 'ঋণ বকেয়া', f: r => n2(r[sd].ld), r: 1, sum: 1, v: r => r[sd].ld }, { g, h: 'মেয়াদউত্তীর্ন সংখ্যা', f: r => r[sd].edN, r: 1, sum: 1, int: 1, v: r => r[sd].edN }, { g, h: 'মেয়াদউত্তীর্ন টাকা', f: r => n2(r[sd].edA), r: 1, sum: 1, v: r => r[sd].edA }];
+    const pct = (a, b) => (b ? a / b * 100 : 0).toFixed(2) + '%';
+    const cols = [SL, { g: FH, h: 'Code', f: r => esc(parts(r.k)[0]) }, { g: FH, h: 'Name', f: r => esc(parts(r.k)[1]) }, { h: 'সমিতি', f: r => new Set([...r.b0.sam, ...r.b1.sam]).size, r: 1, sum: 1, int: 1, v: r => new Set([...r.b0.sam, ...r.b1.sam]).size },
+      ...blk(G0, 'b0'),
+      { g: G1, h: 'ভর্তি (বাতিল)', f: r => `${r.newMem} (${r.outMem})`, r: 1 }, { g: G1, h: 'সঞ্চয় স্থিতি', f: r => n2(r.depNet), r: 1, sum: 1, v: r => r.depNet }, { g: G1, h: 'বিতরন সংখ্যা', f: r => r.dn, r: 1, sum: 1, int: 1, v: r => r.dn }, { g: G1, h: 'বিতরন টাকা', f: r => n2(r.da), r: 1, sum: 1, v: r => r.da }, { g: G1, h: 'Full Paid NO', f: r => r.fpN || 0, r: 1, sum: 1, int: 1, v: r => r.fpN || 0 },
+      { g: G1, h: 'Receivable', f: r => n2(r.due), r: 1, sum: 1, v: r => r.due }, { g: G1, h: 'Regular Collection', f: r => n2(r.reg || 0), r: 1, sum: 1, v: r => r.reg || 0 }, { g: G1, h: 'Due Collection', f: r => n2(r.dueRec), r: 1, sum: 1, v: r => r.dueRec }, { g: G1, h: 'Advance Collection', f: r => n2(r.adv), r: 1, sum: 1, v: r => r.adv }, { g: G1, h: 'Total Collection', f: r => n2(r.rcv), r: 1, sum: 1, v: r => r.rcv },
+      { g: G1, h: 'New Due', f: r => n2(Math.max(0, r.due - (r.reg || 0))), r: 1, sum: 1, v: r => Math.max(0, r.due - (r.reg || 0)) }, { g: G1, h: 'OTR', f: r => pct(r.reg || 0, r.due), r: 1, tot: rs => pct(sum(rs, r => r.reg || 0), sum(rs, r => r.due)) },
+      ...blk(G2, 'b1')];
+    return { title: 'Field Officers Report', html: UI.table(cols, rows.filter(r => r.b0.mem.size || r.b1.mem.size || r.rcv || r.due)) };
+  },
 });
 
 // ─── ঋণ কালেকশন বিবরণ (Loan Collection Details) ───
