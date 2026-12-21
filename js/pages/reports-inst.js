@@ -110,7 +110,7 @@ Object.assign(R, {
       const outB = o ? num(o.b) : r2(st.outstanding + g.a);
       const receivable = expired ? 0 : Math.max(0, r2(Math.min(due - advB, outB)));
       const regRec = expired ? 0 : Math.min(g.a, receivable); const dueRec = expired ? 0 : Math.min(r2(g.a - regRec), arrB);
-      return { s, l, st, open: o ? num(o.b) : 0, receivable, got: g, due: r2(dueRec), reg: r2(regRec), adv: expired ? 0 : r2(Math.max(0, g.a - dueRec - regRec)), exp: expired ? r2(g.a) : 0, odOpen: stO.asonDue, expired, todDue: r2(Math.max(0, receivable - regRec)) };
+      return { s, l, st, open: o ? num(o.b) : 0, receivable, got: g, due: r2(dueRec), reg: r2(regRec), adv: expired ? 0 : r2(Math.max(0, g.a - dueRec - regRec)), exp: expired ? r2(g.a) : 0, odOpen: stO.asonDue, expired, arrB, pdue: expired ? 0 : Math.max(0, r2(Math.min(due, outB))), todDue: r2(Math.max(0, receivable - regRec)) };
     });
     return { rows, mem: close.mem, sm: close.sm, fo: close.fo };
   },
@@ -483,17 +483,18 @@ ReportPage({
   id: 'rptTarget', title: 'লক্ষ্য বনাম অর্জন', landscape: true,
   filters: [F.branch, F.samity, F.employee, F.member, { ...F.date, l: 'Report Date' }],
   run: async f => {
-    const { rows: loans, c } = await loanDayRows(f);
+    // eKisti: ঋণ Due = ঐ দিনের কিস্তি, Collection = ঐ দিনের পুরো আদায়; সঞ্চয় Due = 0, Collection = ঐ দিনের জমা; শুধু যাদের Due বা আদায় আছে
+    const rec = await R.recovery(f, f.date, f.date); const c = await R.snaps(f, f.date);
     const dep = {}; (await R.txns(f, f.date, f.date)).filter(t => (t.kind === 'dep' || t.kind === 'share') && t.dc === 'C' && !R.isTrf(t)).forEach(t => dep[t.memberId] = (dep[t.memberId] || 0) + num(t.amount));
-    const day = WEEKDAYS[parseD(f.date).getDay()];
     const by = {}; const row = m => by[m] = by[m] || { m, dDue: 0, dCol: 0, lDue: 0, lCol: 0 };
-    c.list.filter(s => (s.k === 'dep' || s.k === 'share') && s.st !== 'closed' && num(s.ia) && (s.fq === 'D' || !(c.sm[s.samity] || {}).day || (c.sm[s.samity] || {}).day === day)).forEach(s => row(s.m).dDue += num(s.ia));
-    Object.entries(dep).forEach(([m, v]) => row(m).dCol += v);
-    loans.forEach(x => { const due = Math.min(x.st.outstanding, x.st.todayInst); if (!due && !x.g.a) return; const r = row(x.s.m); r.lDue += due; r.lCol += Math.min(due, x.regR + x.advR); });
-    const rows = Object.values(by).sort((a, b) => a.m.localeCompare(b.m)); const pc = (a, b) => b ? (a / b * 100).toFixed(2) : '0.00';
+    Object.entries(dep).forEach(([m, v]) => { if (!f.member || m === f.member) row(m).dCol += v; });
+    rec.rows.forEach(x => { if (f.member && x.s.m !== f.member) return; if (!(x.pdue > 0) && !(x.got.a > 0)) return; const r = row(x.s.m); r.lDue += x.pdue; r.lCol += x.got.a; });
+    const rows = Object.values(by).filter(r => r.lDue > 0 || r.lCol > 0 || r.dCol > 0).sort((a, b) => a.m.localeCompare(b.m));
+    const pc = (col, due) => col > 0 ? (due > 0 ? Math.min(100, col / due * 100) : 100).toFixed(2) : '0.00';
+    const pcT = (col, due) => col > 0 ? (due > 0 ? col / due * 100 : 100).toFixed(2) : '0.00';
     return { title: 'Installment Target VS Achievement', html: UI.table([SL, { g: 'Member', h: 'ID', f: r => r.m }, { g: 'Member', h: 'Name', f: r => R.name(c.mem, r.m) }, { g: 'Member', h: 'Phone Number', f: r => R.mobile(c.mem, r.m) },
-      { g: 'Deposit', h: 'Due', f: r => n2(r.dDue), r: 1, sum: 1, v: r => r.dDue }, { g: 'Deposit', h: 'Collection', f: r => n2(r.dCol), r: 1, sum: 1, v: r => r.dCol }, { g: 'Deposit', h: 'Overdue', f: r => n2(Math.max(0, r.dDue - r.dCol)), r: 1, sum: 1, v: r => Math.max(0, r.dDue - r.dCol) }, { g: 'Deposit', h: 'Coll. Pct.', f: r => pc(r.dCol, r.dDue), r: 1 },
-      { g: 'Loan', h: 'Due', f: r => n2(r.lDue), r: 1, sum: 1, v: r => r.lDue }, { g: 'Loan', h: 'Collection', f: r => n2(r.lCol), r: 1, sum: 1, v: r => r.lCol }, { g: 'Loan', h: 'Overdue', f: r => n2(Math.max(0, r.lDue - r.lCol)), r: 1, sum: 1, v: r => Math.max(0, r.lDue - r.lCol) }, { g: 'Loan', h: 'Coll. Pct.', f: r => pc(r.lCol, r.lDue), r: 1 }], rows) };
+      { g: 'Deposit', h: 'Due', f: r => n2(r.dDue), r: 1, sum: 1, v: r => r.dDue }, { g: 'Deposit', h: 'Collection', f: r => n2(r.dCol), r: 1, sum: 1, v: r => r.dCol }, { g: 'Deposit', h: 'Overdue', f: r => n2(Math.max(0, r.dDue - r.dCol)), r: 1, sum: 1, v: r => Math.max(0, r.dDue - r.dCol) }, { g: 'Deposit', h: 'Coll. Pct.', f: r => pc(r.dCol, r.dDue), r: 1, tot: rs => pcT(sum(rs, r => r.dCol), sum(rs, r => r.dDue)) },
+      { g: 'Loan', h: 'Due', f: r => n2(r.lDue), r: 1, sum: 1, v: r => r.lDue }, { g: 'Loan', h: 'Collection', f: r => n2(r.lCol), r: 1, sum: 1, v: r => r.lCol }, { g: 'Loan', h: 'Overdue', f: r => n2(Math.max(0, r.lDue - r.lCol)), r: 1, sum: 1, v: r => Math.max(0, r.lDue - r.lCol) }, { g: 'Loan', h: 'Coll. Pct.', f: r => pc(r.lCol, r.lDue), r: 1, tot: rs => pcT(sum(rs, r => r.lCol), sum(rs, r => r.lDue)) }], rows, { totalLabel: 'Total :' }) };
   },
 });
 

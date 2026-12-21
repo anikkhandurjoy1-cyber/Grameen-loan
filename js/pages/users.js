@@ -16,8 +16,10 @@ const USER_FIELDS = [
   { k: 'withdraw', l: 'Withdraw Limit', t: 'number', v: 0 }, { k: 'deposit', l: 'Deposit Limit', t: 'number', v: 0 }, { k: 'vrcv', l: 'Voucher Receive Limit', t: 'number', v: 0 },
   { k: 'vpay', l: 'Voucher Payment Limit', t: 'number', v: 0 }, { k: 'cash', l: 'Total Cash Limit', t: 'number', v: 0 }, { k: 'mobile', l: 'Mobile Number' },
   { k: 'email', l: 'Email Address' },
+  { k: 'saleDue', l: 'Maximum Sales Due Amount', t: 'number', v: 0 }, { k: 'saleDisc', l: 'Maximum Sales Discount Amount', t: 'number', v: 0 }, { k: 'saleDiscRate', l: 'Maximum Sales Discount Rate', t: 'number', v: 0 },
   { t: 'html', span: 3, html: '<div class="form-group"><label>Branch Permissions (অতিরিক্ত শাখা)</label><select data-k="branches" multiple size="4"></select></div>' },
   { k: 'hideBal', l: 'Hide Account Balance', t: 'checkbox' }, { k: 'controlling', l: 'Controlling Office User', t: 'checkbox' }, { k: 'bm', l: 'Branch Manager', t: 'checkbox' }, { k: 'backDate', l: 'Back Date Posting', t: 'checkbox' },
+  { k: 'salePriceEdit', l: 'Edit Sales Price', t: 'checkbox' }, { k: 'salePriceReduce', l: 'Allow Sales Price Reduce', t: 'checkbox' }, { k: 'purchaseView', l: 'Allow Purchase Price View', t: 'checkbox' }, { k: 'agentMgr', l: 'Agent Manager', t: 'checkbox' }, // eKisti এর ৮টা অপশন
 ];
 App.page('userCreate', {
   title: 'নতুন ইউজার তৈরি', icon: '👤',
@@ -46,8 +48,8 @@ const Users = {
       const branches = [...UI.el(el, 'branches').selectedOptions].map(o => o.value);
       await db.collection('users').doc(uid).set({
         uid, userId, email, name: f.name, empId: f.empId || '', branch: f.branch, branches, group: f.group, mobile: f.mobile, contactEmail: f.email,
-        limits: { withdraw: num(f.withdraw), deposit: num(f.deposit), vrcv: num(f.vrcv), vpay: num(f.vpay), cash: num(f.cash) },
-        flags: { hideBal: f.hideBal, controlling: f.controlling, bm: f.bm, backDate: f.backDate }, status: 'active', pages: [], mustChangePass: true,
+        limits: { withdraw: num(f.withdraw), deposit: num(f.deposit), vrcv: num(f.vrcv), vpay: num(f.vpay), cash: num(f.cash), saleDue: num(f.saleDue), saleDisc: num(f.saleDisc), saleDiscRate: num(f.saleDiscRate) },
+        flags: { hideBal: f.hideBal, controlling: f.controlling, bm: f.bm, backDate: f.backDate, salePriceEdit: f.salePriceEdit, salePriceReduce: f.salePriceReduce, purchaseView: f.purchaseView, agentMgr: f.agentMgr }, status: 'active', pages: [], mustChangePass: true,
         createdBy: App.user.userId, createdAt: FV.serverTimestamp(),
       });
       db.collection('loginMap').doc(userId).set({ email, uid, at: FV.serverTimestamp() }).catch(() => {});
@@ -136,8 +138,8 @@ const Users = {
       const f = UI.get(m);
       await db.collection('users').doc(m.dataset.uid).update({
         name: f.name, branch: f.branch, group: f.group, mobile: f.mobile, contactEmail: f.email, branches: [...UI.el(m, 'branches').selectedOptions].map(o => o.value),
-        limits: { withdraw: num(f.withdraw), deposit: num(f.deposit), vrcv: num(f.vrcv), vpay: num(f.vpay), cash: num(f.cash) },
-        flags: { hideBal: f.hideBal, controlling: f.controlling, bm: f.bm, backDate: f.backDate }, updatedBy: App.user.userId, updatedAt: FV.serverTimestamp(),
+        limits: { withdraw: num(f.withdraw), deposit: num(f.deposit), vrcv: num(f.vrcv), vpay: num(f.vpay), cash: num(f.cash), saleDue: num(f.saleDue), saleDisc: num(f.saleDisc), saleDiscRate: num(f.saleDiscRate) },
+        flags: { hideBal: f.hideBal, controlling: f.controlling, bm: f.bm, backDate: f.backDate, salePriceEdit: f.salePriceEdit, salePriceReduce: f.salePriceReduce, purchaseView: f.purchaseView, agentMgr: f.agentMgr }, updatedBy: App.user.userId, updatedAt: FV.serverTimestamp(),
       });
       m.remove(); toast('✅ আপডেট হয়েছে'); App.render('userList');
     });
