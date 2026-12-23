@@ -55,17 +55,17 @@ const Portal = {
     }
   },
   render(w, m, accs, txs) {
-    const today = today();
+    const tday = today();
     const tk = v => '৳ ' + amt(v);
     const live = accs.filter(a => a.status !== 'closed');
     const dep = live.filter(a => a.kind === 'dep'), loans = live.filter(a => a.kind === 'loan');
     const card = (cls, icon, title, rows, foot) => `<div class="mp-card ${cls}"><div class="mp-ch"><span class="mp-ic">${icon}</span><div><b>${esc(title)}</b></div></div>${rows.map(([l, v, c]) => `<div class="mp-row"><span>${l}</span><b class="${c || ''}">${v}</b></div>`).join('')}${foot || ''}</div>`;
     let loanHtml = '';
     loans.forEach(l => {
-      const st = Loan.status(l, today);
+      const st = Loan.status(l, tday);
       let cum = 0, next = null; const base = num(l.base);
-      for (const s of st.sch) { cum += s.amount; if (cum > st.paid - base + 0.01 && s.date >= today) { next = s; break; } }
-      if (!next) next = st.sch.find(s => s.date >= today) || null;
+      for (const s of st.sch) { cum += s.amount; if (cum > st.paid - base + 0.01 && s.date >= tday) { next = s; break; } }
+      if (!next) next = st.sch.find(s => s.date >= tday) || null;
       loanHtml += card('mp-loan', '🤝', 'ঋণ — ' + typeName('loan', l.type) + ' (' + l.accNo + ')', [
         ['ঋণের পরিমাণ (আসল)', tk(l.principal)],
         ['মোট পরিশোধযোগ্য (আসল + মুনাফা)', tk(l.totalRepay)],
@@ -86,11 +86,11 @@ const Portal = {
     const accName = {}; accs.forEach(a => { accName[a.accNo] = typeName(a.kind, a.type); });
     const TT = { LOAN_DISB: 'ঋণ বিতরণ', EMI_RCV: 'কিস্তি জমা', DEP_RCV: 'সঞ্চয় জমা', DEP_PAY: 'সঞ্চয় উত্তোলন', SHARE_RCV: 'শেয়ার জমা' };
     const recent = txs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || num(b.ts || 0) - num(a.ts || 0)).slice(0, 25);
-    const totalDep = sum(dep, a => Math.abs(num(a.balance))), totalDue = sum(loans, l => Loan.status(l, today).outstanding);
+    const totalDep = sum(dep, a => Math.abs(num(a.balance))), totalDue = sum(loans, l => Loan.status(l, tday).outstanding);
     w.innerHTML = `
       <div class="mp-head"><img src="logo.png" alt=""><div><div class="mp-org">গ্রামীন আশার আলো কৃষি সমবায় সমিতি লিঃ</div><div class="mp-sub">গ্রাহক পোর্টাল</div></div><button class="mp-out" onclick="Portal.logout()">লগআউট</button></div>
       <div class="mp-wrap">
-        <div class="mp-me">${m.photoUrl ? `<img src="${esc(m.photoUrl)}" alt="">` : '<span class="mp-av">👤</span>'}<div><div class="mp-name">${esc(m.name || '')}</div><div class="mp-meta">সদস্য আইডি: <b>${esc(m.id)}</b>${m.father ? ' · পিতা/স্বামী: ' + esc(m.father) : ''}</div><div class="mp-meta">আজ: ${fmtD(today)}</div></div></div>
+        <div class="mp-me">${m.photoUrl ? `<img src="${esc(m.photoUrl)}" alt="">` : '<span class="mp-av">👤</span>'}<div><div class="mp-name">${esc(m.name || '')}</div><div class="mp-meta">সদস্য আইডি: <b>${esc(m.id)}</b>${m.father ? ' · পিতা/স্বামী: ' + esc(m.father) : ''}</div><div class="mp-meta">আজ: ${fmtD(tday)}</div></div></div>
         <div class="mp-sum"><div class="mp-s1"><span>মোট সঞ্চয়</span><b>${tk(totalDep)}</b></div><div class="mp-s2"><span>মোট ঋণ বাকি</span><b>${tk(totalDue)}</b></div></div>
         ${loanHtml}${depHtml}
         ${!loanHtml && !depHtml ? '<div class="mp-card">কোনো চালু হিসাব নেই।</div>' : ''}

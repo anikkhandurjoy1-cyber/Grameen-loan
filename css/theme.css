@@ -392,3 +392,4 @@ td.t-rc,td.t-rc b{color:#15803d!important;font-weight:600}
 .mp-trow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:14.5px}
 .mp-mini{font-size:12px;color:#64748b}
 .mp-foot{text-align:center;font-size:12.5px;color:#64748b;margin-top:8px}
+.lg-install{box-sizing:border-box}
