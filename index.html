@@ -20,8 +20,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">
-<link rel="stylesheet" href="css/app.min.css?v=3.7.9">
-<link rel="preload" href="js/app.min.js?v=3.7.9" as="script">
+<link rel="stylesheet" href="css/app.min.css?v=3.8.0">
+<link rel="preload" href="js/app.min.js?v=3.8.0" as="script">
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
@@ -64,9 +64,9 @@
     <div class="lg-tabs"><button type="button" class="lg-tab on" data-t="staff" onclick="Portal.tab('staff')">👔 কর্মচারী</button><button type="button" class="lg-tab" data-t="member" onclick="Portal.tab('member')">👤 গ্রাহক / সদস্য</button></div>
     <div id="lgMember" style="display:none">
       <div class="field"><label>সদস্য আইডি</label><input type="text" id="mpId" inputmode="numeric" placeholder="যেমন 101001015" autocomplete="off"></div>
-      <div class="field"><label>মোবাইল নম্বরের শেষ ৪ সংখ্যা</label><input type="password" id="mpPin" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"></div>
+      <div class="field"><label>PIN — মোবাইল নম্বরের শেষ ৪ সংখ্যা</label><input type="password" id="mpPin" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"></div>
       <button class="btn-login" id="mpBtn" onclick="Portal.login()">আমার হিসাব দেখুন →</button>
-      <p class="lg-note">অফিসে যে মোবাইল নম্বর দেওয়া আছে, তার শেষ ৪ সংখ্যা দিন।</p>
+      <p class="lg-note">অফিসে দেওয়া মোবাইল নম্বরের শেষ ৪ সংখ্যা দিন। মোবাইল না থাকলে অফিস থেকে ৪ সংখ্যার PIN নিন।</p>
     </div>
     <div id="lgStaff">
     <div class="field"><label>ইউজার আইডি</label><input type="text" id="loginUser" placeholder="User ID" autocomplete="username" autocapitalize="none"></div>
@@ -124,6 +124,6 @@ window.AppInstall = window.AppInstall || { go: function () { setTimeout(function
   </nav>
 </div>
 
-<script defer src="js/app.min.js?v=3.7.9"></script>
+<script defer src="js/app.min.js?v=3.8.0"></script>
 </body>
 </html>

@@ -42,8 +42,10 @@ service cloud.firestore {
       return signedIn() && request.auth.token.email.matches('^m[0-9]+[.][a-f0-9]+@member[.]gaa-somity[.]app$')
         && exists(/databases/$(database)/documents/memberAuth/$(request.auth.uid))
         && mAuth().memberId == mid
-        && get(/databases/$(database)/documents/members/$(mid)).data.mobile.matches('.*' + mAuth().pin + '$');
+        && pinOk(get(/databases/$(database)/documents/members/$(mid)).data, mAuth().pin);
     }
+    // PIN = মোবাইলের শেষ ৪ সংখ্যা, অথবা অফিস থেকে দেওয়া portalPin
+    function pinOk(m, pin) { return string(m.get('mobile', '')).matches('.*' + pin + '$') || string(m.get('portalPin', '')) == pin; }
     match /memberAuth/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow read, delete: if active();
@@ -53,7 +55,7 @@ service cloud.firestore {
         && request.resource.data.memberId is string && request.resource.data.memberId.matches('^[0-9]+$')
         && request.auth.token.email.matches('^m' + request.resource.data.memberId + '[.][a-f0-9]+@member[.]gaa-somity[.]app$')
         && exists(/databases/$(database)/documents/members/$(request.resource.data.memberId))
-        && get(/databases/$(database)/documents/members/$(request.resource.data.memberId)).data.mobile.matches('.*' + request.resource.data.pin + '$');
+        && pinOk(get(/databases/$(database)/documents/members/$(request.resource.data.memberId)).data, request.resource.data.pin);
     }
     match /members/{mid} { allow get: if isMemberOf(mid); }
     match /accounts/{id} { allow read: if isMemberOf(resource.data.memberId); }

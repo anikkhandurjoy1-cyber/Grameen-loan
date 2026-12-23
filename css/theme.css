@@ -549,3 +549,6 @@ td.t-rc,td.t-rc b{color:#15803d!important;font-weight:600}
 /* ইনস্টল করা অ্যাপে (iPhone/Android) ঝাপসা-কাঁচ প্রভাবের ভেতরে ঘর না ধরার সমস্যা এড়াতে — ফোনে blur বন্ধ */
 @media (max-width:767px){#loginScreen .lg-form,#loginScreen .login-box{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}#loginScreen .lg-form{background:linear-gradient(160deg,#fff,#eef8f4)!important}}
 #loginScreen input{position:relative;z-index:5;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+
+.mp-more{width:100%;border:0;border-radius:12px;padding:12px;font-weight:700;font-family:inherit;font-size:15px;color:#fff;background:linear-gradient(135deg,#2563eb,#60a5fa);cursor:pointer}
+.mp-head .mp-out+.mp-out{margin-left:6px}
