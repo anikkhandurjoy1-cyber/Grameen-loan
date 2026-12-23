@@ -481,7 +481,7 @@ ReportPage({
 // ─── ঋণ কালেকশন বিবরণ (Loan Collection Details) ───
 ReportPage({
   id: 'rptEmiCollect', title: 'ঋণ কালেকশন বিবরণ', landscape: true,
-  filters: [F.branch, F.samity, F.employee, { ...F.date, l: 'Collection Date', req: 1 }, { k: 'rt', l: 'Reporting Type', t: 'select', opts: [['inst', 'Todays Installment'], ['od', 'Todays Overdue'], ['adv', 'Todays Advance'], ['center', 'Todays Center'], ['coll', 'Todays All Collection'], ['tod', 'Total Overdue'], ['tadv', 'Total Advance'], ['exp', 'All Expire'], ['all', 'All']] }],
+  filters: [F.branch, F.samity, { ...F.employee, l: 'Field Officer Name' }, { ...F.date, l: 'Collection Date', req: 1 }, { k: 'rt', l: 'Reporting Type', t: 'select', opts: [['inst', 'Todays Installment'], ['od', 'Todays Overdue'], ['adv', 'Todays Advance'], ['center', 'Todays Center'], ['coll', 'Todays All Collection'], ['tod', 'Total Overdue'], ['tadv', 'Total Advance'], ['exp', 'All Expire'], ['all', 'All']] }],
   run: async f => {
     const { rows: all, c } = await loanDayRows(f); const en = await R.empName(); const day = WEEKDAYS[parseD(f.date).getDay()];
     const pick = { inst: x => x.st.todayInst > 0, od: x => x.odR > 0, adv: x => x.advR > 0, center: x => (c.sm[x.s.samity] || {}).day === day, coll: x => x.g.a > 0, tod: x => x.st.overdue > 0, tadv: x => x.st.advance > 0, exp: x => x.st.expired, all: () => true }[f.rt] || (() => true);

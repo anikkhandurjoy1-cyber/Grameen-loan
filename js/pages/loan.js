@@ -229,7 +229,7 @@ App.page('emiReschedule', {
     { k: 'oPrincipal', l: 'Loan Disburse Amount', ro: 1 }, { k: 'oProfit', l: 'Loan Disburse Profit', ro: 1 }, { k: 'oDate', l: 'Disburse Date', ro: 1 }, { k: 'oInst', l: 'Previous Installment Amount', ro: 1 }, { k: 'totalN', l: 'Total Installment', ro: 1 }, { k: 'paidN', l: 'Total Installment Paid', ro: 1 },
     { k: 'totalLoan', l: 'Total Loan Amount', ro: 1 }, { k: 'totalPaid', l: 'Total Loan Paid', ro: 1 }, { k: 'totalDue', l: 'Total Loan Due', ro: 1 }, { k: 'duePrincipal', l: 'Total Due Principal', ro: 1 }, { k: 'dueProfit', l: 'Total Due Profit', ro: 1 }, { k: 'expDate', l: 'Expired Date', ro: 1 },
     { t: 'hr', l: 'নতুন শিডিউল' },
-    { k: 'freq', l: 'Installment Frequency', t: 'select', req: 1, opts: [['', 'Select'], ...['D', 'W', 'M', 'Q', 'H', 'Y', 'F', 'S'].map(x => [x, REF.FREQ[x]])] }, { k: 'addProfit', l: 'Additional Profit Amount', t: 'number', v: 0 }, { k: 'newProfit', l: 'Loan Profit Amount', ro: 1 },
+    { k: 'freq', l: 'Installment Frequency', t: 'select', req: 1, opts: [['', 'Select'], ...['D', 'W', 'M', 'Q', 'H', 'Y', 'C', 'F', 'N'].map(x => [x, REF.FREQ[x]])] }, { k: 'addProfit', l: 'Additional Profit Amount', t: 'number', v: 0 }, { k: 'newProfit', l: 'Loan Profit Amount', ro: 1 },
     { k: 'date', l: 'Reschedule Date', t: 'date', req: 1 }, { k: 'newTotal', l: 'Total Loan Amount', ro: 1 }, { k: 'instAmount', l: 'Installment Amount', t: 'number', req: 1 }, { k: 'newN', l: 'No of Installment', ro: 1 }, { k: 'firstDate', l: '1st Installment Date', t: 'date', req: 1 }, { k: 'newExp', l: 'Installment Expiry Date', ro: 1 },
     { k: 'formFee', l: 'Form Fee', t: 'number' }, { k: 'healthFee', l: 'Health Service Fee', t: 'number' }, { k: 'riskFee', l: 'Risk Insurance', t: 'number' }, { k: 'docFee', l: 'Document Fee', t: 'number' }, { k: 'lockerFee', l: 'EMI Locker Fee', t: 'number' }, { k: 'othersFee', l: 'Others Fee', t: 'number' }], 3)
     + `<div class="actions">${UI.btn('Submit Reschedule', 'Resched.save(this)', 'btn-success')} ${UI.btn('Search Reschedule', 'EK.show(this)', 'btn-info')}</div>`) + '<div class="ek-rl" style="display:none">' + UI.card('', '<div class="rsl"></div>') + '</div>',
@@ -364,8 +364,8 @@ CrudPage({
 
 // ── ঋণের কিস্তি সেটিংস ──
 CrudPage({
-  id: 'emiInstSet', submitLabel: 'Add Installment', searchLabel: 'Search Installment', title: 'ঋণের কিস্তি সেটিংস (Manage Installment Settings)', icon: '⚙️', coll: 'emiInstSettings', cacheKey: 'instset', cols: 4,
-  fields: [{ k: 'type', l: 'Account Type', t: 'select', req: 1, opts: Object.entries(REF.LOAN).map(([c, d]) => [c, c + '-' + d.name]) }, { k: 'freq', l: 'Installment Frequency', t: 'select', req: 1, opts: [['', 'Select'], ...['D', 'W', 'M', 'Q', 'H', 'Y', 'C', 'F', 'S'].map(x => [x, REF.FREQ[x]])] }, { k: 'n', l: 'No of Installment', t: 'number', req: 1 }, { k: 'rate', l: 'Profit Rate', t: 'number', req: 1 }, { k: 'active', l: 'Active', t: 'checkbox', v: true }],
+  id: 'emiInstSet', submitLabel: 'Create New', searchLabel: 'Search Installment', title: 'ঋণের কিস্তি সেটিংস (Manage Installment Settings)', icon: '⚙️', coll: 'emiInstSettings', cacheKey: 'instset', cols: 4,
+  fields: [{ k: 'type', l: 'Account Type', t: 'select', req: 1, opts: Object.entries(REF.LOAN).map(([c, d]) => [c, c + '-' + d.name]) }, { k: 'freq', l: 'Installment Frequency', t: 'select', req: 1, opts: [['', 'Select'], ...['D', 'W', 'M', 'Q', 'H', 'Y', 'C', 'F', 'S', 'N'].map(x => [x, REF.FREQ[x]])] }, { k: 'n', l: 'No of Installment', t: 'number', req: 1 }, { k: 'rate', l: 'Profit Rate', t: 'number', req: 1 }, { k: 'active', l: 'Active', t: 'checkbox', v: true }],
   autoId: async () => 'E' + pad(await nextSeq('instset', 9), 8), 
   before: d => { d.n = num(d.n); d.rate = num(d.rate); return d; },
   list: { post: rows => rows.sort((a, b) => a.id.localeCompare(b.id)), cols: [{ h: 'Installment ID', f: r => r.id }, { h: 'Account Type', f: r => r.type }, { h: 'Installment Frequency', f: r => REF.FREQ[r.freq] || r.freq }, { h: 'No Of Installment', f: r => r.n }, { h: 'Profit Rate', f: r => amt(r.rate) }, { h: 'Status', f: r => r.active === false ? 'Inactive' : 'Active' }] },
@@ -374,8 +374,8 @@ CrudPage({
 // ── ঋণ লাভের বিবরণ (Investment Profit Details) ──
 ReportPage({
   id: 'invProfit', ek: 'Search Details', title: 'ঋণ লাভের বিবরণ (Investment Profit Details)', icon: '💹', fromDefault: 'month',
-  filters: [F.branch, { k: 'member', l: 'সদস্য', t: 'member' }, { k: 'account', l: 'Select Account', t: 'select', req: 1 }, F.from, F.upto],
-  init: async (el, f) => Pick.account(f, 'account', 'member', 'branch', { kind: 'loan', closed: true }),
+  filters: [F.branch, { k: 'atype', l: 'Account Type', t: 'select', opts: [['', '— সব —'], ...Object.entries(REF.LOAN).map(([c, d]) => [c, c + '-' + d.name])] }, { k: 'member', l: 'সদস্য', t: 'member' }, { k: 'account', l: 'Select Account', t: 'select', req: 1 }, { k: 'curBal', l: 'Current Balance', ro: 1 }, F.from, F.upto],
+  init: async (el, f) => { await Pick.account(f, 'account', 'member', 'branch', { kind: 'loan', closed: true }); AccBal.bind(f); },
   run: async f => {
     const l = await Tx.acc(f.account);
     const ts = (await db.collection('txns').where('accNo', '==', f.account).get()).docs.map(d => d.data()).filter(t => !t.cancelled && t.date >= f.from && t.date <= f.upto).sort((a, b) => a.date.localeCompare(b.date));

@@ -272,6 +272,11 @@ async function isHoliday(date, branch, samity) {
 // ─────────────── UI হেল্পার ───────────────
 const isPickInp = e => !!(e && (e.list || (e.parentElement && e.parentElement.classList.contains("mpick"))));
 // ছবি ফিল্ড — ফোনের ক্যামেরা দিয়ে সরাসরি ছবি তোলা / গ্যালারি থেকে বাছাই + প্রিভিউ
+// "Set Map Location" — কার্ডের lat/lng ফিল্ডে বর্তমান লোকেশন
+function GeoSet(btn) {
+  const root = btn.closest('.card') || btn.closest('.page'); if (!navigator.geolocation) return toast('লোকেশন সাপোর্ট নেই', 'error');
+  navigator.geolocation.getCurrentPosition(p => { const a = UI.el(root, 'lat'), b = UI.el(root, 'lng'); if (a) a.value = p.coords.latitude.toFixed(6); if (b) b.value = p.coords.longitude.toFixed(6); toast('📍 লোকেশন সেট হয়েছে'); }, e => toast('লোকেশন পাওয়া যায়নি: ' + e.message, 'error'), { enableHighAccuracy: true, timeout: 15000 });
+}
 const CamF = {
   pick(b, mode) { const w = b.closest('.camf'), i = w.querySelector('input[type=file]'); if (mode) i.setAttribute('capture', mode); else i.removeAttribute('capture'); i.click(); },
   prev(i) { const f = i.files && i.files[0]; if (!f) return; const w = i.closest('.camf'); CamF.show(w, URL.createObjectURL(f)); w.classList.add('camf-new'); },
@@ -743,6 +748,8 @@ async function onSignedIn(fbUser, refresh) {
   const allowed = allowedBranches();
   App.branch = (saved && (!allowed || allowed.includes(saved)) && bl.some(b => b.code === saved)) ? saved : (App.user.branch || (bl[0] && bl[0].code) || '');
   db.collection('users').doc(fbUser.uid).update({ lastActivity: FV.serverTimestamp() }).catch(() => {});
+  // eKisti "Users Location": লগইনের সময় লোকেশন (অনুমতি থাকলে, ব্যাকগ্রাউন্ডে)
+  try { if (navigator.geolocation && navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') navigator.geolocation.getCurrentPosition(g => db.collection('users').doc(fbUser.uid).update({ lastLoc: { lat: +g.coords.latitude.toFixed(6), lng: +g.coords.longitude.toFixed(6), acc: Math.round(g.coords.accuracy), at: FV.serverTimestamp() } }).catch(() => {}), () => {}, { timeout: 15000 }); }).catch(() => {}); } catch (e) {}
   try { localStorage.setItem('gaaBoot', JSON.stringify({ uid: fbUser.uid, user: App.user, t: Date.now() })); } catch (e) {}
   LiveRev.start();
   if (refresh) { try { buildSidebar(); refreshBranchBadge(); } catch (e) {} return; }
@@ -908,7 +915,7 @@ CrudPage.print = function (id) {
 function ReportPage(o) {
   App.page(o.id, {
     title: o.title, icon: o.icon || '📄',
-    render: () => `<div class="report-filter">${UI.grid(o.filters, o.cols || 4)}
+    render: () => `<div class="report-filter">${UI.grid(o.filters.filter(x => !x.adv), o.cols || 4)}${o.filters.some(x => x.adv) ? `<details class="adv-f"><summary>Advance Filter</summary>${UI.grid(o.filters.filter(x => x.adv), o.cols || 4)}</details>` : ''}
       <div class="filter-actions">${o.ek ? UI.btn(o.ek, `ReportPage.run('${o.id}',this)`, 'btn-success') : UI.btn(o.printLabel || 'Print Report', `ReportPage.run('${o.id}',this,true)`, 'btn-print') + UI.btn('Excel', `ReportPage.excel('${o.id}')`, 'btn-outline')}${(o.buttons || []).map(([l, m]) => UI.btn(l, `ReportPage.run('${o.id}',this,true,'${m}')`, 'btn-outline')).join('')}</div></div>
       <div class="card rpt-out"${o.ek ? '' : ' hidden'}><div class="mini">${o.ek ? '"' + o.ek + '" চাপুন' : ''}</div></div>`,
     init: async (el) => {
@@ -955,6 +962,10 @@ ReportPage.info = async function (o, f, el) {
   return out;
 };
 ReportPage.excel = async function (id) { const el = $('#page-' + id); await ReportPage.run(id, null, false); if (el._last) downloadExcel(ReportPage.defs[id].title, el._last.html); };
+// Current Balance — একাউন্ট বাছাই করলে ব্যালেন্স দেখায় (eKisti)
+const AccBal = {
+  bind(root) { const s = UI.el(root, 'account'), o = UI.el(root, 'curBal'); if (!s || !o) return; const go = async () => { o.value = ''; if (!s.value) return; try { Cache.drop('acc_' + s.value); const a = await Data.account(s.value); if (a) o.value = amt(Math.abs(num(a.balance))); } catch (e) {} }; s.addEventListener('change', go); new MutationObserver(go).observe(s, { childList: true }); },
+};
 const F = { // সাধারণ ফিল্টার স্পেক
   branch: { k: 'branch', l: 'Branch Name', t: 'select' },
   samity: { k: 'samity', l: 'Samity Name', t: 'select' },

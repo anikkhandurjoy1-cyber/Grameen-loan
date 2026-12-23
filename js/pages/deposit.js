@@ -214,7 +214,7 @@ const DepClose = {
 function LienPage(id, title, add) {
   App.page(id, {
     title, icon: add ? '⛔' : '🔓',
-    render: () => UI.card('', UI.grid([F.branch, { k: 'member', l: 'Member ID', t: 'member', req: 1 }, { k: 'account', l: 'Select Account', t: 'select', req: 1 }, { k: 'balance', l: 'Account Balance', ro: 1 }, { k: 'blocked', l: 'Current Block Amount', ro: 1 },
+    render: () => UI.card('', UI.grid([F.branch, { k: 'member', l: 'Member ID', t: 'member', req: 1 }, { k: 'account', l: add ? 'Select Account' : 'Member Account', t: 'select', req: 1 }, { k: 'balance', l: 'Account Balance', ro: 1 }, { k: 'blocked', l: 'Current Block Amount', ro: 1 },
       { k: 'date', l: add ? 'Block Effective Date' : 'Remove Date', t: 'date', req: 1 }, { k: 'amount', l: add ? 'Block Amount' : 'Remove Amount', t: 'number' }, { k: 'reason', l: add ? 'Blocking Reason' : 'Clear Reason', req: 1 },
       { k: 'dep', l: add ? 'Deposit Block' : 'Deposit Block Clear', t: 'checkbox' }, { k: 'wd', l: add ? 'Withdrawal Block' : 'Withdrawal Block Clear', t: 'checkbox' }], 4)
       + `<div class="actions">${UI.btn(add ? 'Add Block' : 'Clear Block', `Lien.save('${id}',${add},this)`, add ? 'btn-danger' : 'btn-success')} ${UI.btn(add ? 'Search Block' : 'Search Block Clear', 'EK.show(this)', 'btn-info')}</div>`) + '<div class="ek-rl" style="display:none">' + UI.card('', '<div class="ll"></div>') + '</div>',
@@ -251,8 +251,8 @@ const Lien = {
 // ── লাভের বিবরণ (Deposit Profit Details) ──
 ReportPage({
   id: 'depProfit', ek: 'Search Details', title: 'লাভের বিবরণ (Deposit Profit Details)', icon: '💹',
-  filters: [F.branch, { k: 'member', l: 'সদস্য', t: 'member' }, { k: 'account', l: 'Select Account', t: 'select', req: 1 }, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, { k: 'rate', l: 'Profit Rate (খালি = একাউন্টের হার)', t: 'number' }],
-  init: async (el, f) => { await Pick.account(f, 'account', 'member', 'branch', { kind: 'dep', closed: true }); UI.el(f, 'account').addEventListener('change', async () => { const a = await Data.account(UI.el(f, 'account').value); if (a) UI.el(f, 'from').value = a.lastProfitDate ? addDays(a.lastProfitDate, 1) : a.openDate; }); },
+  filters: [F.branch, { k: 'atype', l: 'Account Type', t: 'select', opts: [['', '— সব —'], ...Object.entries(REF.DEP).map(([c, d]) => [c, c + '-' + d.name])] }, { k: 'member', l: 'সদস্য', t: 'member' }, { k: 'account', l: 'Select Account', t: 'select', req: 1 }, { k: 'curBal', l: 'Current Balance', ro: 1 }, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, { k: 'rate', l: 'Profit Rate (খালি = একাউন্টের হার)', t: 'number' }],
+  init: async (el, f) => { await Pick.account(f, 'account', 'member', 'branch', { kind: 'dep', closed: true }); AccBal.bind(f); UI.el(f, 'account').addEventListener('change', async () => { const a = await Data.account(UI.el(f, 'account').value); if (a) UI.el(f, 'from').value = a.lastProfitDate ? addDays(a.lastProfitDate, 1) : a.openDate; }); },
   run: async f => {
     const a = await Tx.acc(f.account);
     const ts = (await db.collection('txns').where('accNo', '==', f.account).get()).docs.map(d => d.data()).filter(t => t.tt !== 'PROFIT_POST');

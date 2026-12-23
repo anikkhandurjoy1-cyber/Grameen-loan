@@ -32,6 +32,12 @@ App.page('userCreate', {
   },
 });
 const Users = {
+  // eKisti "Users Location" — শেষ লগইনের লোকেশন
+  async locations() {
+    const br = (UI.el($('#page-userList'), 'branch') || {}).value || '';
+    const us = (await db.collection('users').get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(u => !br || String(u.branch || '') === String(br));
+    UI.modal('📍 Users Location', UI.table([{ h: 'User Name', f: u => esc(u.userId || u.email || '') }, { h: 'Name', f: u => esc(u.name || '') }, { h: 'Branch', f: u => u.branch || 'সব' }, { h: 'Last Activity', f: u => tsStr(u.lastActivity) }, { h: 'Location', f: u => u.lastLoc ? `<a target="_blank" href="https://maps.google.com/?q=${u.lastLoc.lat},${u.lastLoc.lng}">📍 ${u.lastLoc.lat}, ${u.lastLoc.lng}</a> <span class="mini">(±${u.lastLoc.acc || '?'}m, ${tsStr(u.lastLoc.at)})</span>` : '<span class="mini">লোকেশন নেই</span>' }], us), '');
+  },
   create(btn) {
     const el = $('#page-userCreate');
     return guard(btn, async () => {
@@ -147,14 +153,16 @@ const Users = {
 };
 App.page('userList', {
   title: 'ইউজার তালিকা', icon: '👥',
-  render: () => `<div class="report-filter">${UI.grid([{ k: 'branch', l: 'Branch Name', t: 'select' }, { k: 'q', l: 'User ID / নাম' }], 4)}<div class="filter-actions">${UI.btn('Search User', "App._ul=UI.get($('#page-userList'));App.render('userList')")}</div></div><div class="card ul"></div>`,
+  render: () => `<div class="report-filter">${UI.grid([{ k: 'branch', l: 'Branch Name', t: 'select' }, { k: 'emp', l: 'Select Employee', t: 'select' }, { k: 'q', l: 'User ID / নাম' }], 4)}<div class="filter-actions">${UI.btn('Search User', "App._ul=UI.get($('#page-userList'));App.render('userList')")}${UI.btn('📍 Users Location', 'Users.locations()', 'btn-info')}</div></div><div class="card ul"></div>`,
   init: async el => {
     await Pick.branch(el, 'branch', { all: true });
     // eKisti: যে শাখা বাছাই করা, শুধু সেই শাখার ইউজার (প্রথমবার বর্তমান শাখা)
     const keep = App._ul || { branch: App.branch || '', q: '' }; App._ul = null; UI.el(el, 'branch').value = keep.branch || ''; UI.el(el, 'q').value = keep.q || '';
+    try { const es = keep.branch ? await Data.employees(keep.branch) : []; UI.fill(UI.el(el, 'emp'), es, e => e.empId || e.id, e => (e.empId || e.id) + '-' + e.name, '- Select an option -'); UI.el(el, 'emp').value = keep.emp || ''; } catch (e) {}
     const f = UI.get(el); let rows = (await db.collection('users').get()).docs.map(d => ({ id: d.id, ...d.data() }));
     if (f.branch) rows = rows.filter(r => String(r.branch || '') === String(f.branch));
     if (f.q) rows = rows.filter(r => (r.userId + ' ' + r.name).toLowerCase().includes(f.q.toLowerCase()));
+    if (f.emp) rows = rows.filter(r => String(r.empId || '') === String(f.emp));
     $('.ul', el).innerHTML = UI.table([
       { h: 'Branch Code', f: r => r.branch || 'সব' }, { h: 'Employee ID', f: r => r.empId || '' }, { h: 'Name', f: r => esc(r.name || '') }, { h: 'User Name', f: r => esc(r.userId || r.email) },
       { h: 'Group', f: r => esc(r.group || '') }, { h: 'Password Status', f: r => r.mustChangePass ? '<span class="tag orange">Default</span>' : '<span class="tag green">Changed</span>' }, { h: 'User Status', f: r => r.status === 'inactive' ? '<span class="tag red">Inactive</span>' : '<span class="tag green">Active</span>' }, { h: 'Last Activity', f: r => tsStr(r.lastActivity) },

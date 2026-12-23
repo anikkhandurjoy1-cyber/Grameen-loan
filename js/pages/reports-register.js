@@ -222,7 +222,7 @@ async function memberDocs(f) {
 const ageOf = (dob, d) => dob ? Math.floor(daysBetween(dob, d) / 365.25) : '';
 ReportPage({
   id: 'rptAdmission', title: 'ভর্তি রেজিস্টার', landscape: true, fromDefault: 'month',
-  filters: [F.branch, F.samity, F.employee, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, { k: 'ms', l: 'Member Status', t: 'select', opts: [['', 'Choose'], ['active', 'Active'], ['inactive', 'Inactive'], ['closed', 'Closed']] }, ...LOC_F.map(x => ({ ...x, l: ({ 'Police Station': 'Upozila', 'Word/Union': 'Union' })[x.l] || x.l }))],
+  filters: [F.branch, F.samity, F.employee, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, { k: 'ms', l: 'Member Status', t: 'select', opts: [['', 'Choose'], ['active', 'Active'], ['inactive', 'Inactive'], ['closed', 'Closed']] }, ...LOC_F.map(x => ({ ...x, adv: 1, l: ({ 'Police Station': 'Upozila', 'Word/Union': 'Union' })[x.l] || x.l }))],
   run: async f => {
     const rows = (await memberDocs(f)).filter(m => (!m.joinDate || m.joinDate <= f.upto) && (!f.ms || (m.status || 'active') === f.ms) && locMatch(f, m)).sort((a, b) => String(a.memberId).localeCompare(String(b.memberId))); // eKisti: শেষ তারিখ পর্যন্ত ভর্তি হওয়া সব সদস্য, সদস্য আইডি অনুযায়ী
     const G = 'Member Information';
@@ -288,7 +288,7 @@ const PPSub = {
 };
 window.PPSub = PPSub;
 ReportPage({
-  id: 'rptPeriodProgress', title: 'পর্যায়ক্রমিক অগ্রগতি রিপোর্ট', landscape: true, fromDefault: 'month',
+  id: 'rptPeriodProgress', printLabel: 'প্রিন্ট রিপোর্ট', title: 'পর্যায়ক্রমিক অগ্রগতি রিপোর্ট', landscape: true, fromDefault: 'month',
   filters: [F.branch, F.btype, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, F.samity, F.employee, { ...R.GROUP, opts: [['center', 'Center'], ['member', 'Member'], ['branch', 'Branch'], ['employee', 'Employee']] }, { k: 'sc', l: 'Service Charge', t: 'select', opts: [['with', 'With Service Charge'], ['without', 'Without Service Charge']] }],
   buttons: [['🖨️ অগ্রগতি বিশ্লেষণ প্রিন্ট', 'analysis']],
   run: async (f, mode) => {

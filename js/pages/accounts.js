@@ -388,7 +388,7 @@ const Proposal = {
 };
 ReportPage({
   id: 'loanProposalList', ek: 'Search Proposal', title: 'ঋন আবেদন তালিকা', icon: '📋', fromDefault: 'month',
-  filters: [F.branch, F.samity, F.employee, F.member, { k: 'status', l: 'Status', t: 'select', opts: [['', '--------'], ...PROPOSAL_ST.map(s => [s, s])] }, { ...F.from, req: 1 }, { ...F.upto, req: 1 }],
+  filters: [F.branch, F.samity, { ...F.employee, l: 'Field Officer Name' }, { ...F.member, l: 'Member Name' }, { k: 'status', l: 'Status', t: 'select', opts: [['', '--------'], ...PROPOSAL_ST.map(s => [s, s])] }, { ...F.from, req: 1 }, { ...F.upto, req: 1 }],
   run: async f => {
     let rows = (await db.collection('loanProposals').where('branch', '==', f.branch).get()).docs.map(d => ({ id: d.id, ...d.data() }));
     rows = rows.filter(r => (!f.samity || r.samity === f.samity) && (!f.employee || r.foId === f.employee) && (!f.member || r.member === f.member) && (!f.status || r.status === f.status) && r.openDate >= f.from && r.openDate <= f.upto).sort((a, b) => a.openDate.localeCompare(b.openDate));
@@ -563,7 +563,7 @@ const OpenBal = {
 };
 
 // ── লেনদেন প্রোফাইল সেটআপ ──
-const TRAN_FREQ = [['D', 'D-Daily'], ['W', 'W-Weekly'], ['M', 'M-Monthly'], ['Q', 'Q-Quarterly'], ['H', 'H-Half Yearly'], ['Y', 'Y-Yearly'], ['N', 'N-Not Applicable']];
+const TRAN_FREQ = [['D', 'D-Daily'], ['W', 'W-Weekly'], ['M', 'M-Monthly'], ['Q', 'Q-Quarterly'], ['H', 'H-Half Yearly'], ['J', 'J-June End Date'], ['Y', 'Y-Yearly'], ['C', 'C-At Maturity'], ['A', 'A-Anniversary'], ['O', 'O-Opening Day'], ['N', 'N-Not Applicable']];
 CrudPage({
   id: 'tranProfile', title: 'লেনদেন প্রোফাইল সেটআপ', icon: '🧮', coll: 'tranProfiles', key: 'accNo', cols: 4,
   fields: [F.branch, { k: 'member', l: 'Select Member', t: 'member' }, { k: 'accNo', l: 'Account Number', t: 'select', req: 1 }, { k: 'freq', l: 'Transaction Frequency', t: 'select', req: 1, opts: TRAN_FREQ },

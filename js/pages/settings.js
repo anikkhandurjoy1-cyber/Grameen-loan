@@ -50,13 +50,13 @@ const SystemSetup = {
 CrudPage({
   id: 'branchManage', submitLabel: 'Create New Branch', searchLabel: 'Search Branch', title: 'শাখা পরিচালনা করুন', icon: '🏢', coll: 'branches', key: 'code', cacheKey: 'branches', cols: 3,
   fields: [
-    { k: 'code', l: 'Branch Code', t: 'number', req: 1, hint: 'যেমন 101' }, { k: 'name', l: 'Branch Name', req: 1 },
+    { k: 'entity', l: 'Entity Name', v: 'গ্রামীন আশার আলো কৃষি সমবায় সমিতি লিঃ' }, { k: 'code', l: 'Branch Code', t: 'number', req: 1, hint: 'যেমন 101' }, { k: 'name', l: 'Branch Name', req: 1 },
     { k: 'type', l: 'Branch Type', t: 'select', req: 1, opts: ['Branch Office', 'Regional Office', 'Zonal Office', 'Head Office'] },
     { k: 'parent', l: 'Parent Branch', t: 'select', opts: [['', '- Select an option -']] }, { k: 'manager', l: 'Branch Manager' },
-    { k: 'openDate', l: 'Opening Date', t: 'date' }, { k: 'division', l: 'Division' }, { k: 'district', l: 'District' }, { k: 'upazila', l: 'Upozila' },
+    { k: 'openDate', l: 'Opening Date', t: 'date' }, { k: 'country', l: 'Country', v: 'Bangladesh' }, { k: 'division', l: 'Division' }, { k: 'district', l: 'District' }, { k: 'upazila', l: 'Upozila' },
     { k: 'union', l: 'Union/City Corp' }, { k: 'phone', l: 'Manager Phone' }, { k: 'address', l: 'Address', req: 1 },
-    { k: 'status', l: 'Status', t: 'select', req: 1, opts: ['Active', 'Inactive'] }, { k: 'businessDate', l: 'Business Day', t: 'date', hide: 1 },
-  ],
+    { k: 'status', l: 'Status', t: 'select', req: 1, opts: ['Active', 'Inactive'] }, { k: 'lat', l: 'Latitude', ro: 1 }, { k: 'lng', l: 'Longitude', ro: 1 }, { k: 'businessDate', l: 'Business Day', t: 'date', hide: 1 },
+  ], extraButtons: UI.btn('📍 Set Map Location', 'GeoSet(this)', 'btn-info'),
   init: async el => { const bs = await Data.branches(); UI.fill(UI.el(el, 'parent'), bs, b => b.code, b => b.code + '-' + b.name, '- Select an option -'); UI.el(el, 'businessDate').closest('.form-group').style.display = 'none'; },
   // eKisti: Edit এ "Business Day" দেখায় — আগের তারিখ (Back Date) দেওয়া যায়
   onEdit: el => { UI.el(el, 'businessDate').closest('.form-group').style.display = ''; $('.actions .btn-success', el).textContent = 'Submit'; },
@@ -88,7 +88,7 @@ const EmpAccounts = {
 
 // ── কর্মচারী নিবন্ধন ──
 CrudPage({
-  id: 'employeeReg', submitLabel: 'Create New Employee', searchLabel: 'Search Employee', title: 'কর্মচারী নিবন্ধন রেজিঃ', icon: '🧑‍💼', coll: 'employees', key: 'empId', cacheKey: 'emp_', cols: 3,
+  id: 'employeeReg', submitLabel: 'Create New Employee', searchLabel: 'Search Employee', extraButtons: UI.btn('🖨️ Print Employee Report', "CrudPage.print('employeeReg')", 'btn-outline'), title: 'কর্মচারী নিবন্ধন রেজিঃ', icon: '🧑‍💼', coll: 'employees', key: 'empId', cacheKey: 'emp_', cols: 3,
   fields: [
     { k: 'empId', l: 'Employee ID', ro: 1, ph: 'অটো' }, { k: 'branch', l: 'Branch Name', t: 'select', req: 1 }, { k: 'name', l: 'Employee Name', req: 1 },
     { k: 'father', l: 'Father Name' }, { k: 'mother', l: 'Mother Name' }, { k: 'gender', l: 'Gender', t: 'select', opts: GENDER },
@@ -152,8 +152,8 @@ CrudPage({
     { k: 'area', l: 'Working Area' }, { k: 'foId', l: 'Field Officer Name', t: 'select', req: 1 }, { k: 'phone', l: 'Samity Phone', req: 1 },
     { k: 'centerType', l: 'Center Type', t: 'select', opts: ['', 'Male', 'Female', 'All Gender'] }, { k: 'startTime', l: 'Start Time', t: 'time' },
     { k: 'day', l: 'Samity Day', t: 'select', opts: DAYS_OPT }, { k: 'dateOfMonth', l: 'Date of Month', t: 'select', opts: ['', ...Array.from({ length: 31 }, (_, i) => String(i + 1))] },
-    { k: 'managerId', l: 'Manager Name', t: 'select' }, { k: 'status', l: 'Status', t: 'select', opts: [['active', 'Active'], ['closed', 'Closed']] },
-  ],
+    { k: 'managerId', l: 'Manager Name', t: 'select' }, { k: 'status', l: 'Status', t: 'select', opts: [['active', 'Active'], ['closed', 'Closed']] }, { k: 'lat', l: 'Latitude', ro: 1 }, { k: 'lng', l: 'Longitude', ro: 1 },
+  ], extraButtons: UI.btn('📍 Set Map Location', 'GeoSet(this)', 'btn-info'),
   init: async el => { await Pick.branch(el, 'branch'); await Pick.employee(el, 'foId', 'branch'); await Pick.employee(el, 'managerId', 'branch'); const s = $$('.card', el)[1]; if (s) await Pick.branch(s, 'fbranch'); },
   autoId: async () => String(await nextSeq('samity', 4000001)),
   before: (d, isEdit, old) => { if (d.status === 'closed' && (!old || old.status !== 'closed')) { d.closeBy = App.user.userId; d.closeDate = today(); } return d; },

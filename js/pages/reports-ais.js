@@ -20,10 +20,11 @@ const AccSub = {
 window.AccSub = AccSub;
 ReportPage({
   id: 'rptAccBalance', infoMap: { 'Reporting Date': 'রিপোর্টিং তারিখ', 'Branch Name': 'শাখার নাম', 'Branch Address': 'শাখা ঠিকানা', 'Account Type': 'অ্যাকাউন্টের ধরন' }, title: 'এ্যাকাউন্টস ব্যালেন্স', landscape: true,
-  filters: [F.branch, F.samity, F.employee, { k: 'kind', l: 'Account Type', t: 'select', opts: KIND_OPTS }, F.member, F.date, { k: 'zero', l: 'Show Zero Balance', t: 'select', opts: ZERO_OPTS }, ...LOC_F, { k: 'status', l: 'Customer Status', t: 'select', opts: [['', 'Choose'], ['active', 'Active'], ['inactive', 'Inactive'], ['closed', 'Closed']] }],
+  filters: [F.branch, F.samity, F.employee, { k: 'kind', l: 'Account Type', t: 'select', opts: KIND_OPTS }, F.member, { k: 'account', l: 'Select Account', t: 'select', opts: [['', '— সব —']] }, F.date, { k: 'zero', l: 'Show Zero Balance', t: 'select', opts: ZERO_OPTS }, ...LOC_F, { k: 'status', l: 'Customer Status', t: 'select', opts: [['', 'Choose'], ['active', 'Active'], ['inactive', 'Inactive'], ['closed', 'Closed']] }],
+  init: async (el, f) => { const s = UI.el(f, 'account'), m = UI.el(f, 'member'); const go = async () => { const mid = m.dataset.val; const list = mid ? await Data.accountsOf(UI.el(f, 'branch').value, mid, null) : []; UI.fill(s, list, a => a.accNo, a => a.accNo + ' - ' + typeName(a.kind, a.type) + (a.status === 'closed' ? ' (closed)' : ''), '— সব —'); }; m.addEventListener('picked', go); m.addEventListener('change', () => { if (!m.value) go(); }); },
   run: async f => {
     const fo = await foMap(f.branch); const mem = await Data.memberIdx(f.branch);
-    let rows = (await Hist.snapsAt(f.branch, f.date, f.samity)).filter(s => kindMatch(f, s) && (!f.member || s.m === f.member) && (!f.employee || fo[s.samity] === f.employee) && (!f.status || (s.st === 'closed' ? 'closed' : 'active') === f.status) && zeroOk(f.zero, num(s.b)));
+    let rows = (await Hist.snapsAt(f.branch, f.date, f.samity)).filter(s => kindMatch(f, s) && (!f.member || s.m === f.member) && (!f.account || s.accNo === f.account) && (!f.employee || fo[s.samity] === f.employee) && (!f.status || (s.st === 'closed' ? 'closed' : 'active') === f.status) && zeroOk(f.zero, num(s.b)));
     const lm0 = await locMembers(f); if (lm0) rows = rows.filter(s => lm0.has(s.m));
     rows.sort((a, b) => a.samity.localeCompare(b.samity) || a.accNo.localeCompare(b.accNo));
     const sgn = s => s.k === 'loan' ? -num(s.b) : num(s.b); const cr = s => s.k === 'loan' ? num(s.pt) : num(s.tc); const dr = s => s.k === 'loan' ? num(s.tr) : num(s.td);
@@ -106,8 +107,9 @@ async function accStatementHTML(accNo, from, upto, uni) {
 }
 ReportPage({
   id: 'rptAccStatement', title: 'এ্যাকাউন্ট স্টেটমেন্ট', fromDefault: 'month',
-  filters: [F.branch, { k: 'member', l: 'সদস্য', t: 'member' }, { k: 'kind', l: 'Account Type', t: 'select', opts: [['', '— সব —'], ['dep', 'Deposit'], ['loan', 'Loan'], ['share', 'Share'], ['other', 'Others']] }, { k: 'account', l: 'Select Account', t: 'select', req: 1 }, { ...F.from, req: 1 }, { ...F.upto, req: 1 }],
+  filters: [F.branch, { k: 'member', l: 'সদস্য', t: 'member' }, { k: 'kind', l: 'Account Type', t: 'select', opts: [['', '— সব —'], ['dep', 'Deposit'], ['loan', 'Loan'], ['share', 'Share'], ['other', 'Others']] }, { k: 'account', l: 'Select Account', t: 'select', req: 1 }, { k: 'curBal', l: 'Current Balance', ro: 1 }, { ...F.from, req: 1 }, { ...F.upto, req: 1 }],
   init: async (el, f) => {
+    AccBal.bind(f);
     const load = async () => { const mid = UI.el(f, 'member').dataset.val; const kind = UI.el(f, 'kind').value || null; const list = mid ? await Data.accountsOf(UI.el(f, 'branch').value, mid, kind) : (kind === 'other' ? await Data.accountsOf(UI.el(f, 'branch').value, null, 'other') : []); UI.fill(UI.el(f, 'account'), list, a => a.accNo, a => a.accNo + ' - ' + typeName(a.kind, a.type) + (a.status === 'closed' ? ' (closed)' : '')); if (list.length === 1) UI.el(f, 'account').value = list[0].accNo; };
     UI.el(f, 'member').addEventListener('picked', load); UI.el(f, 'kind').addEventListener('change', load);
   },
@@ -382,7 +384,7 @@ ReportPage({
 });
 // ── আয়-ব্যায় হিসাব (Statement of Profit & Loss) ──
 ReportPage({
-  id: 'rptProfitLoss', title: 'আয়-ব্যায় হিসাব', fromDefault: 'month', landscape: true, filters: [F.branch, F.btype, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, GRP],
+  id: 'rptProfitLoss', printLabel: 'Print Profit & Loss', title: 'আয়-ব্যায় হিসাব', fromDefault: 'month', landscape: true, filters: [F.branch, F.btype, { ...F.from, req: 1 }, { ...F.upto, req: 1 }, GRP],
   buttons: [['🖨️ Print All Branch', 'all'], ['🖨️ Print Income Statement', 'inc'], ['🖨️ Print Expense Statement', 'exp']],
   run: async (f, mode) => {
     if (mode === 'all') { f = { ...f, btype: 'all' }; mode = ''; }
