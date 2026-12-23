@@ -36,8 +36,30 @@ service cloud.firestore {
     match /glDaily/{id} { allow read, create, update: if active(); allow delete: if superAdmin(); }
     match /glMonthly/{id} { allow read, create, update: if active(); allow delete: if superAdmin(); }
     // বাকি সব কালেকশন — সক্রিয় ইউজার
+    // ═══ গ্রাহক পোর্টাল: সদস্য শুধু নিজের তথ্য পড়তে পারবে (PIN = বর্তমান মোবাইলের শেষ ৪ সংখ্যা) ═══
+    function mAuth() { return get(/databases/$(database)/documents/memberAuth/$(request.auth.uid)).data; }
+    function isMemberOf(mid) {
+      return signedIn() && request.auth.token.email.matches('^m[0-9]+[.][a-f0-9]+@member[.]gaa-somity[.]app$')
+        && exists(/databases/$(database)/documents/memberAuth/$(request.auth.uid))
+        && mAuth().memberId == mid
+        && get(/databases/$(database)/documents/members/$(mid)).data.mobile.matches('.*' + mAuth().pin + '$');
+    }
+    match /memberAuth/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow read, delete: if active();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['memberId', 'pin', 'at'])
+        && request.resource.data.pin is string && request.resource.data.pin.matches('^[0-9]{4}$')
+        && request.resource.data.memberId is string && request.resource.data.memberId.matches('^[0-9]+$')
+        && request.auth.token.email.matches('^m' + request.resource.data.memberId + '[.][a-f0-9]+@member[.]gaa-somity[.]app$')
+        && exists(/databases/$(database)/documents/members/$(request.resource.data.memberId))
+        && get(/databases/$(database)/documents/members/$(request.resource.data.memberId)).data.mobile.matches('.*' + request.resource.data.pin + '$');
+    }
+    match /members/{mid} { allow get: if isMemberOf(mid); }
+    match /accounts/{id} { allow read: if isMemberOf(resource.data.memberId); }
+    match /txns/{id} { allow read: if isMemberOf(resource.data.memberId); }
     match /{coll}/{id} {
-      allow read, write: if active() && !(coll in ['loginMap', 'users', 'config', 'permGroups', 'ledgers', 'vouchers', 'txns', 'glDaily', 'glMonthly']);
+      allow read, write: if active() && !(coll in ['memberAuth', 'loginMap', 'users', 'config', 'permGroups', 'ledgers', 'vouchers', 'txns', 'glDaily', 'glMonthly']);
     }
   }
 }

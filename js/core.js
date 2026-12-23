@@ -832,11 +832,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const bootUid = fastBoot();
   auth.onAuthStateChanged(async u => {
     $('#loader').style.display = 'none';
+    if (u && Portal.isMember(u)) { try { localStorage.removeItem('gaaBoot'); } catch (e) {} Portal.boot(u); return; }
     if (u) { try { await onSignedIn(u, !!bootUid && bootUid === u.uid); } catch (e) { console.error(e); if (!bootUid) toast('লোড সমস্যা: ' + e.message, 'error'); } }
-    else { if (bootUid) { try { localStorage.removeItem('gaaBoot'); } catch (e) {} location.reload(); return; } App.user = null; $('#app').style.display = 'none'; $('#loginScreen').style.display = 'flex'; }
+    else { if (bootUid) { try { localStorage.removeItem('gaaBoot'); } catch (e) {} location.reload(); return; } App.user = null; $('#app').style.display = 'none'; $('#loginScreen').style.display = 'flex'; try { if (/member=1/.test(location.search) || localStorage.getItem('gaaLoginTab') === 'member') Portal.tab('member'); } catch (e) {} }
   });
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && $('#loginScreen').style.display === 'flex') doLogin(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && $('#loginScreen').style.display === 'flex') ($('#lgMember') && $('#lgMember').style.display !== 'none' ? Portal.login() : doLogin()); });
 
 // ─────────────── জেনেরিক CRUD পেজ ───────────────
 /* opts = {id, title, icon, coll, key (doc id field), fields:[spec], cols:2|3,
@@ -1015,7 +1016,9 @@ const AppInstall = {
       : `<span>📲 অ্যাপটি ফোনে ইনস্টল করুন — এক চাপে খুলবে</span><button class="ib-go" onclick="AppInstall.go()">ইনস্টল</button><button onclick="AppInstall.hide()">✕</button>`;
     document.body.appendChild(d);
   },
-  async go() { if (!AppInstall.ev) return; AppInstall.ev.prompt(); try { await AppInstall.ev.userChoice; } catch (e) {} AppInstall.ev = null; AppInstall.hide(); },
+  async go() {
+    if (!AppInstall.ev) { const ios = /iphone|ipad|ipod/i.test(navigator.userAgent); if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return toast('✅ অ্যাপ ইতিমধ্যে ইনস্টল করা আছে'); return alert(ios ? 'iPhone-এ: নিচের Share (⬆️) বাটন চাপুন → "Add to Home Screen"' : 'Chrome-এর উপরের ⋮ মেনু চাপুন → "Install app" বা "Add to Home screen"'); }
+    AppInstall.ev.prompt(); try { await AppInstall.ev.userChoice; } catch (e) {} AppInstall.ev = null; AppInstall.hide(); },
   hide() { const d = document.getElementById('inst-bar'); d && d.remove(); },
 };
 AppInstall.init();

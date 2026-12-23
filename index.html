@@ -3,7 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>গ্রামীন আশার আলো কৃষি সমবায় সমিতি লিঃ</title>
+<title>গ্রামীন আশার আলো কৃষি সমবায় সমিতি লিঃ — Grameen Ashar Alo</title>
+<meta name="description" content="গ্রামীন আশার আলো কৃষি সমবায় সমিতি লিঃ (Grameen Ashar Alo) — সদস্যরা সদস্য আইডি দিয়ে নিজের সঞ্চয়, ঋণ, বাকি টাকা ও পরের কিস্তির তারিখ দেখুন। অ্যাপ ইনস্টল করুন।">
+<meta property="og:title" content="গ্রামীন আশার আলো কৃষি সমবায় সমিতি লিঃ">
+<meta property="og:description" content="সদস্য আইডি দিয়ে নিজের সঞ্চয়, ঋণ ও কিস্তির হিসাব দেখুন — অ্যাপ ইনস্টল করুন">
+<meta property="og:image" content="https://grameenasharalo.com/icon-512.png">
+<meta property="og:url" content="https://grameenasharalo.com/">
+<link rel="canonical" href="https://grameenasharalo.com/">
 <link rel="icon" href="logo.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0E3B33">
@@ -14,7 +20,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.min.css?v=3.6.9">
+<link rel="stylesheet" href="css/app.min.css?v=3.7.0">
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.45.1/apexcharts.min.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -42,11 +48,21 @@
       <h2>গ্রামীন আশার আলো<br>কৃষি সমবায় সমিতি লিঃ</h2>
       <p>নিবন্ধন নংঃ- ২০২৫.১.০১.৭২৪০.০২১৩</p>
     </div>
-    <div class="field"><label>ইউজার আইডি</label><input type="text" id="loginUser" placeholder="User ID" autocomplete="username"></div>
+    <div class="lg-tabs"><button type="button" class="lg-tab on" data-t="staff" onclick="Portal.tab('staff')">👔 কর্মচারী</button><button type="button" class="lg-tab" data-t="member" onclick="Portal.tab('member')">👤 গ্রাহক / সদস্য</button></div>
+    <div id="lgMember" style="display:none">
+      <div class="field"><label>সদস্য আইডি</label><input type="text" id="mpId" inputmode="numeric" placeholder="যেমন 101001015" autocomplete="off"></div>
+      <div class="field"><label>মোবাইল নম্বরের শেষ ৪ সংখ্যা</label><input type="password" id="mpPin" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"></div>
+      <button class="btn-login" id="mpBtn" onclick="Portal.login()">আমার হিসাব দেখুন →</button>
+      <p class="lg-note">অফিসে যে মোবাইল নম্বর দেওয়া আছে, তার শেষ ৪ সংখ্যা দিন।</p>
+    </div>
+    <div id="lgStaff">
+    <div class="field"><label>ইউজার আইডি</label><input type="text" id="loginUser" placeholder="User ID" autocomplete="username" autocapitalize="none"></div>
     <div class="field"><label>পাসওয়ার্ড</label><div style="position:relative"><input type="password" id="loginPass" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" style="padding-right:44px"><button type="button" aria-label="পাসওয়ার্ড দেখুন" onclick="var i=document.getElementById('loginPass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;padding:6px;cursor:pointer">👁️</button></div></div>
     <button class="btn-login" onclick="doLogin()">লগইন করুন →</button>
     <label class="keep-in"><input type="checkbox" id="loginKeep" checked> Keep me sign in</label>
+    </div>
     <div class="login-error" id="loginError"></div>
+    <button type="button" class="lg-install" onclick="AppInstall.go()">📲 অ্যাপ ইনস্টল করুন</button>
   </div>
 </div>
 
@@ -80,6 +96,6 @@
   </nav>
 </div>
 
-<script defer src="js/app.min.js?v=3.6.9"></script>
+<script defer src="js/app.min.js?v=3.7.0"></script>
 </body>
 </html>
