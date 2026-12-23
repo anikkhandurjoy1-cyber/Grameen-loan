@@ -546,3 +546,6 @@ td.t-rc,td.t-rc b{color:#15803d!important;font-weight:600}
 #loginScreen .login-box,#loginScreen .lg-form{transform-style:flat!important}
 #loginScreen .lg-form:focus-within{animation:none!important;transform:none!important}
 #loginScreen .login-box:focus-within{transform:none!important}
+/* ইনস্টল করা অ্যাপে (iPhone/Android) ঝাপসা-কাঁচ প্রভাবের ভেতরে ঘর না ধরার সমস্যা এড়াতে — ফোনে blur বন্ধ */
+@media (max-width:767px){#loginScreen .lg-form,#loginScreen .login-box{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}#loginScreen .lg-form{background:linear-gradient(160deg,#fff,#eef8f4)!important}}
+#loginScreen input{position:relative;z-index:5;-webkit-user-select:text;user-select:text;touch-action:manipulation}

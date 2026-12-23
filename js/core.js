@@ -1002,7 +1002,7 @@ const EK = { show(btn) { const pg = btn.closest('.page'); const box = pg && pg.q
 const AppInstall = {
   ev: null,
   init() {
-    if ('serviceWorker' in navigator) { const reg = () => navigator.serviceWorker.register('/sw.js').catch(() => {}); document.readyState === 'complete' ? reg() : window.addEventListener('load', reg); }
+    if ('serviceWorker' in navigator) { const reg = () => navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(r => { try { r.update(); } catch (e) {} }).catch(() => {}); document.readyState === 'complete' ? reg() : window.addEventListener('load', reg); }
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     if (standalone) return;
     window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); AppInstall.ev = e; AppInstall.bar(); });
