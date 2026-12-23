@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.min.css?v=3.6.8">
+<link rel="stylesheet" href="css/app.min.css?v=3.6.9">
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.45.1/apexcharts.min.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -43,7 +43,7 @@
       <p>নিবন্ধন নংঃ- ২০২৫.১.০১.৭২৪০.০২১৩</p>
     </div>
     <div class="field"><label>ইউজার আইডি</label><input type="text" id="loginUser" placeholder="User ID" autocomplete="username"></div>
-    <div class="field"><label>পাসওয়ার্ড</label><input type="password" id="loginPass" placeholder="Password" autocomplete="current-password"></div>
+    <div class="field"><label>পাসওয়ার্ড</label><div style="position:relative"><input type="password" id="loginPass" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" style="padding-right:44px"><button type="button" aria-label="পাসওয়ার্ড দেখুন" onclick="var i=document.getElementById('loginPass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;padding:6px;cursor:pointer">👁️</button></div></div>
     <button class="btn-login" onclick="doLogin()">লগইন করুন →</button>
     <label class="keep-in"><input type="checkbox" id="loginKeep" checked> Keep me sign in</label>
     <div class="login-error" id="loginError"></div>
@@ -80,6 +80,6 @@
   </nav>
 </div>
 
-<script defer src="js/app.min.js?v=3.6.8"></script>
+<script defer src="js/app.min.js?v=3.6.9"></script>
 </body>
 </html>

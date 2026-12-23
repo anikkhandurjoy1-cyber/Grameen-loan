@@ -712,8 +712,24 @@ async function doLogin() {
   const btn = $('.btn-login'); btn.disabled = true; btn.textContent = 'লগইন হচ্ছে...';
   // পাসওয়ার্ড রিসেট হলে নতুন লগইন ইমেইল loginMap এ থাকে
   if (!u.includes('@')) { try { const m = await db.collection('loginMap').doc(u.toLowerCase()).get(); if (m.exists && m.data().email) email = m.data().email; } catch (e) {} }
-  try { try { const k = document.getElementById('loginKeep'); await auth.setPersistence(k && !k.checked ? firebase.auth.Auth.Persistence.SESSION : firebase.auth.Auth.Persistence.LOCAL); } catch (e) {} await auth.signInWithEmailAndPassword(email, p); }
-  catch (e) { err.textContent = 'ইউজার আইডি বা পাসওয়ার্ড ভুল'; err.style.display = 'block'; }
+  try {
+    try { const k = document.getElementById('loginKeep'); await auth.setPersistence(k && !k.checked ? firebase.auth.Auth.Persistence.SESSION : firebase.auth.Auth.Persistence.LOCAL); } catch (e) {}
+    // ফোনের কিবোর্ড অনেক সময় পাসওয়ার্ডের শেষে স্পেস/বড় হাতের অক্ষর দেয় — বিকল্পগুলোও চেষ্টা
+    const def = u.includes('@') ? email : u.toLowerCase() + LOGIN_DOMAIN;
+    const tries = [[email, p], [email, p.trim()], [def, p], [def, p.trim()]].filter((t, i, a) => t[1] && a.findIndex(x => x[0] === t[0] && x[1] === t[1]) === i);
+    let last;
+    for (const [em, pw] of tries) { try { await auth.signInWithEmailAndPassword(em, pw); last = null; break; } catch (e) { last = e; if (!/wrong-password|invalid-credential|invalid-login|user-not-found|INVALID_LOGIN/i.test(e.code + ' ' + e.message)) break; } }
+    if (last) throw last;
+  }
+  catch (e) {
+    const c = String(e.code || '') + ' ' + String(e.message || '');
+    err.textContent = /too-many-requests/i.test(c) ? 'অনেকবার ভুল চেষ্টা হয়েছে — এই ফোন থেকে কিছুক্ষণ (১০-১৫ মিনিট) পর আবার চেষ্টা করুন'
+      : /network-request-failed|offline/i.test(c) ? 'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না — নেট চালু করে আবার চেষ্টা করুন'
+      : /user-disabled/i.test(c) ? 'এই ইউজার বন্ধ (Disabled) করা আছে — এডমিনের সাথে যোগাযোগ করুন'
+      : /wrong-password|invalid-credential|invalid-login|user-not-found|INVALID_LOGIN/i.test(c) ? 'ইউজার আইডি বা পাসওয়ার্ড ভুল (👁️ চেপে পাসওয়ার্ড দেখে মিলিয়ে নিন)'
+      : 'লগইন হয়নি: ' + (e.code || e.message || 'অজানা সমস্যা');
+    err.style.display = 'block';
+  }
   finally { btn.disabled = false; btn.textContent = 'লগইন করুন →'; }
 }
 async function doLogout() { try { localStorage.removeItem('gaaBoot'); } catch (e) {} try { await auth.signOut(); } catch (e) {} location.hash = ''; location.reload(); }
@@ -749,7 +765,7 @@ async function onSignedIn(fbUser, refresh) {
   App.branch = (saved && (!allowed || allowed.includes(saved)) && bl.some(b => b.code === saved)) ? saved : (App.user.branch || (bl[0] && bl[0].code) || '');
   db.collection('users').doc(fbUser.uid).update({ lastActivity: FV.serverTimestamp() }).catch(() => {});
   // eKisti "Users Location": লগইনের সময় লোকেশন (অনুমতি থাকলে, ব্যাকগ্রাউন্ডে)
-  try { if (navigator.geolocation && navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') navigator.geolocation.getCurrentPosition(g => db.collection('users').doc(fbUser.uid).update({ lastLoc: { lat: +g.coords.latitude.toFixed(6), lng: +g.coords.longitude.toFixed(6), acc: Math.round(g.coords.accuracy), at: FV.serverTimestamp() } }).catch(() => {}), () => {}, { timeout: 15000 }); }).catch(() => {}); } catch (e) {}
+  try { if (navigator.geolocation && navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') navigator.geolocation.getCurrentPosition(g => db.collection('userLocs').doc(fbUser.uid).set({ uid: fbUser.uid, userId: App.user.userId || '', branch: App.user.branch || '', lat: +g.coords.latitude.toFixed(6), lng: +g.coords.longitude.toFixed(6), acc: Math.round(g.coords.accuracy), at: FV.serverTimestamp() }).catch(() => {}), () => {}, { timeout: 15000 }); }).catch(() => {}); } catch (e) {}
   try { localStorage.setItem('gaaBoot', JSON.stringify({ uid: fbUser.uid, user: App.user, t: Date.now() })); } catch (e) {}
   LiveRev.start();
   if (refresh) { try { buildSidebar(); refreshBranchBadge(); } catch (e) {} return; }

@@ -35,7 +35,8 @@ const Users = {
   // eKisti "Users Location" — শেষ লগইনের লোকেশন
   async locations() {
     const br = (UI.el($('#page-userList'), 'branch') || {}).value || '';
-    const us = (await db.collection('users').get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(u => !br || String(u.branch || '') === String(br));
+    const locs = {}; (await db.collection('userLocs').get()).docs.forEach(d => { locs[d.id] = d.data(); });
+    const us = (await db.collection('users').get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(u => !br || String(u.branch || '') === String(br)).map(u => ({ ...u, lastLoc: locs[u.id] || u.lastLoc }));
     UI.modal('📍 Users Location', UI.table([{ h: 'User Name', f: u => esc(u.userId || u.email || '') }, { h: 'Name', f: u => esc(u.name || '') }, { h: 'Branch', f: u => u.branch || 'সব' }, { h: 'Last Activity', f: u => tsStr(u.lastActivity) }, { h: 'Location', f: u => u.lastLoc ? `<a target="_blank" href="https://maps.google.com/?q=${u.lastLoc.lat},${u.lastLoc.lng}">📍 ${u.lastLoc.lat}, ${u.lastLoc.lng}</a> <span class="mini">(±${u.lastLoc.acc || '?'}m, ${tsStr(u.lastLoc.at)})</span>` : '<span class="mini">লোকেশন নেই</span>' }], us), '');
   },
   create(btn) {
