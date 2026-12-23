@@ -2,6 +2,8 @@
 // নিরাপত্তা: প্রতিটি সদস্যের আলাদা Firebase লগইন (m<ID>.<hash>@member…); Firestore Rules শুধু নিজের সদস্য/একাউন্ট/লেনদেন পড়তে দেয়,
 // আর PIN সবসময় সদস্যের বর্তমান মোবাইলের শেষ ৪ সংখ্যার সাথে মিলিয়ে দেখে (মোবাইল বদলালে পুরনো PIN আর কাজ করে না)।
 const MEMBER_DOMAIN = '@member.gaa-somity.app';
+const PN = { 'General Loan': 'সাধারণ ঋণ', 'Staff Loan': 'কর্মী ঋণ', 'General Savings': 'সাধারণ সঞ্চয়', 'Security Savings': 'নিরাপত্তা সঞ্চয়' };
+const pName = (k, t) => { const n = ((k === 'loan' ? REF.LOAN : REF.DEP)[t] || {}).name || typeName(k, t); return PN[n] || n; };
 const Portal = {
   isMember: u => !!(u && u.email && u.email.endsWith(MEMBER_DOMAIN)),
   async hash(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 12); },
@@ -66,7 +68,7 @@ const Portal = {
       let cum = 0, next = null; const base = num(l.base);
       for (const s of st.sch) { cum += s.amount; if (cum > st.paid - base + 0.01 && s.date >= tday) { next = s; break; } }
       if (!next) next = st.sch.find(s => s.date >= tday) || null;
-      loanHtml += card('mp-loan', '🤝', 'ঋণ — ' + typeName('loan', l.type) + ' (' + l.accNo + ')', [
+      loanHtml += card('mp-loan', '🤝', 'ঋণ — ' + pName('loan', l.type) + ' (' + l.accNo + ')', [
         ['ঋণের পরিমাণ (আসল)', tk(l.principal)],
         ['মোট পরিশোধযোগ্য (আসল + মুনাফা)', tk(l.totalRepay)],
         ['আপনি দিয়েছেন', tk(st.paid), 'mp-g'],
@@ -77,13 +79,13 @@ const Portal = {
         ['ঋণ শেষের তারিখ', l.expDate ? fmtD(l.expDate) : '-'],
       ], next && st.outstanding > 0 ? `<div class="mp-next">📅 পরের কিস্তি: <b>${fmtD(next.date)}</b> — <b>${tk(Math.min(next.amount + st.overdue, st.outstanding))}</b>${st.overdue > 0 ? ' <span>(বকেয়াসহ)</span>' : ''}</div>` : (st.outstanding <= 0 ? '<div class="mp-next mp-done">🎉 ঋণ সম্পূর্ণ পরিশোধিত</div>' : ''));
     });
-    const depHtml = dep.map(a => card(a.type && REF.DEP[a.type] && REF.DEP[a.type].dtype === 'RD' ? 'mp-dps' : 'mp-sav', REF.DEP[a.type] && REF.DEP[a.type].dtype === 'RD' ? '🪙' : '💰', typeName('dep', a.type) + ' (' + a.accNo + ')', [
+    const depHtml = dep.map(a => card(a.type && REF.DEP[a.type] && REF.DEP[a.type].dtype === 'RD' ? 'mp-dps' : 'mp-sav', REF.DEP[a.type] && REF.DEP[a.type].dtype === 'RD' ? '🪙' : '💰', pName('dep', a.type) + ' (' + a.accNo + ')', [
       ['মোট জমা (ব্যালেন্স)', tk(Math.abs(num(a.balance))), 'mp-g'],
       num(a.instAmount) ? ['কিস্তির পরিমাণ', tk(a.instAmount)] : null,
       a.maturityDate ? ['মেয়াদ শেষ', fmtD(a.maturityDate)] : null,
       num(a.profitPaid) ? ['পাওয়া মুনাফা', tk(a.profitPaid)] : null,
     ].filter(Boolean))).join('');
-    const accName = {}; accs.forEach(a => { accName[a.accNo] = typeName(a.kind, a.type); });
+    const accName = {}; accs.forEach(a => { accName[a.accNo] = pName(a.kind, a.type); });
     const TT = { LOAN_DISB: 'ঋণ বিতরণ', EMI_RCV: 'কিস্তি জমা', DEP_RCV: 'সঞ্চয় জমা', DEP_PAY: 'সঞ্চয় উত্তোলন', SHARE_RCV: 'শেয়ার জমা' };
     const recent = txs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || num(b.ts || 0) - num(a.ts || 0)).slice(0, 25);
     const totalDep = sum(dep, a => Math.abs(num(a.balance))), totalDue = sum(loans, l => Loan.status(l, tday).outstanding);
