@@ -37,6 +37,7 @@ App.page('memberAdd', {
       el._edit = m; UI.el(el, 'branch').value = m.branch; UI.el(el, 'branch').dispatchEvent(new Event('change'));
       await new Promise(r => setTimeout(r, 300));
       UI.set(el, { ...m, ...(m.nominee ? { nomName: m.nominee.name, nomFather: m.nominee.father, nomMother: m.nominee.mother, nomPhone: m.nominee.phone, nomRelation: m.nominee.relation, nomNid: m.nominee.nid, nomAddr: m.nominee.address } : {}) });
+      ['photo', 'signature', 'document', 'nomPhoto', 'nomSignature'].forEach(k => CamF.set(el, k, m[k + 'Url'])); // আগের ছবি দেখাও
       ['share', 'admitFee', 'passbookFee', 'branch', 'samity'].forEach(k => { const e = UI.el(el, k); e.readOnly = true; e.disabled = true; });
       if (p.doc) setTimeout(() => { const c = [...$$('.card', el)].find(x => /সদস্য নথি/.test(x.textContent)); c && c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 400); // Edit Document
     }

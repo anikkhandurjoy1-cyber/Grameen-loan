@@ -271,6 +271,13 @@ async function isHoliday(date, branch, samity) {
 
 // ─────────────── UI হেল্পার ───────────────
 const isPickInp = e => !!(e && (e.list || (e.parentElement && e.parentElement.classList.contains("mpick"))));
+// ছবি ফিল্ড — ফোনের ক্যামেরা দিয়ে সরাসরি ছবি তোলা / গ্যালারি থেকে বাছাই + প্রিভিউ
+const CamF = {
+  pick(b, mode) { const w = b.closest('.camf'), i = w.querySelector('input[type=file]'); if (mode) i.setAttribute('capture', mode); else i.removeAttribute('capture'); i.click(); },
+  prev(i) { const f = i.files && i.files[0]; if (!f) return; const w = i.closest('.camf'); CamF.show(w, URL.createObjectURL(f)); w.classList.add('camf-new'); },
+  show(w, url) { const pv = w && w.querySelector('.camf-pv'); if (!pv || !url) return; pv.innerHTML = `<img src="${esc(url)}" alt="">`; w.classList.add('has'); },
+  set(root, k, url) { const e = UI.el(root, k); e && CamF.show(e.closest('.camf'), url); },
+};
 const UI = {
   // field spec: {k, l(label), t(type), req, ro, opts:[[v,t]], v(value), ph, span, attrs, hint}
   field(f) {
@@ -284,7 +291,8 @@ const UI = {
       case 'select': inp = `<select ${common} ${f.ro ? 'disabled' : ''}>${(f.opts || []).map(o => Array.isArray(o) ? `<option value="${esc(o[0])}">${esc(o[1])}</option>` : `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select>`; break;
       case 'textarea': inp = `<textarea ${common} rows="${f.rows || 2}" placeholder="${esc(f.ph || '')}">${esc(f.v || '')}</textarea>`; break;
       case 'checkbox': return `<div class="form-group check" style="${f.span ? 'grid-column:span ' + f.span : ''}"><label><input type="checkbox" ${common} ${f.v ? 'checked' : ''}> ${esc(f.l)}</label></div>`;
-      case 'file': inp = `<input type="file" ${common} accept="${f.accept || 'image/*'}">`; break;
+      case 'file': inp = (f.accept && !/image/.test(f.accept)) ? `<input type="file" ${common} accept="${f.accept}">`
+        : `<div class="camf"><div class="camf-pv" onclick="CamF.pick(this,'')"><span>🖼️</span></div><input type="file" ${common} accept="image/*" onchange="CamF.prev(this)" hidden><div class="camf-btns"><button type="button" class="btn btn-sm camf-cam" onclick="CamF.pick(this,'environment')">📷 ছবি তুলুন</button><button type="button" class="btn btn-sm camf-gal" onclick="CamF.pick(this,'')">🖼️ গ্যালারি</button></div></div>`; break;
       case 'member': inp = `<div class="mpick"><input type="search" ${common} placeholder="${esc(f.ph || 'আইডি / নাম / মোবাইল লিখুন')}" autocomplete="off"><div class="mpick-list" hidden></div></div>`; break;
       default: inp = `<input type="${f.t || 'text'}" ${common} value="${esc(f.v == null ? '' : f.v)}" placeholder="${esc(f.ph || '')}" ${f.t === 'number' ? 'step="any"' : ''}>`;
     }
