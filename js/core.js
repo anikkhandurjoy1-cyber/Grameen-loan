@@ -781,6 +781,9 @@ function fastBoot() {
     $('#loader').style.display = 'none'; startApp(); return j.uid;
   } catch (e) { return null; }
 }
+// চার্ট লাইব্রেরি দরকার হলে তবেই লোড (লগইন পেজ দ্রুত)
+let _apexP = null;
+function loadApex() { if (window.ApexCharts) return Promise.resolve(); return _apexP || (_apexP = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.45.1/apexcharts.min.js'; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); })); }
 // প্রিন্টে লোগো নিশ্চিত করতে data URL হিসেবে রাখা
 function preloadLogo() { fetch('logo.png').then(r => r.blob()).then(b => { const fr = new FileReader(); fr.onload = () => App.logoData = fr.result; fr.readAsDataURL(b); }).catch(() => {}); }
 // পাসওয়ার্ড রিসেটে ইউজারের uid বদলায় — পুরোনো uid এর লেনদেনও একই ইউজারের হিসেবে ধরা

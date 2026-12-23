@@ -40,6 +40,7 @@ const Portal = {
   },
   async boot(u) {
     if (Portal._creating) return; // memberAuth লেখা শেষ হলে login() নিজেই boot করবে
+    try { localStorage.setItem('gaaMember', '1'); } catch (e) {}
     $('#loginScreen').style.display = 'none'; $('#app').style.display = 'none';
     let w = $('#memberPortal'); if (!w) { w = document.createElement('div'); w.id = 'memberPortal'; document.body.appendChild(w); }
     w.style.display = 'block'; w.innerHTML = '<div class="mp-load">⏳ আপনার হিসাব আনা হচ্ছে...</div>';
@@ -102,5 +103,5 @@ const Portal = {
         <div class="mp-foot">তথ্যে কোনো ভুল মনে হলে আপনার মাঠকর্মী বা শাখা অফিসে যোগাযোগ করুন।</div>
       </div>`;
   },
-  async logout() { try { await auth.signOut(); } catch (e) {} const w = $('#memberPortal'); if (w) w.style.display = 'none'; $('#loginScreen').style.display = 'flex'; Portal.tab('member'); },
+  async logout() { try { localStorage.removeItem('gaaMember'); } catch (e) {} try { await auth.signOut(); } catch (e) {} const w = $('#memberPortal'); if (w) w.style.display = 'none'; $('#loginScreen').style.display = 'flex'; Portal.tab('member'); },
 };

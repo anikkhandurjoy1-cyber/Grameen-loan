@@ -221,7 +221,7 @@ const Dash = {
   },
   draw(d, C) {
     Dash.charts.forEach(c => { try { c.destroy(); } catch (e) {} }); Dash.charts = [];
-    if (!window.ApexCharts) { window.addEventListener('load', () => window.ApexCharts && Dash.draw(d, C), { once: true }); return; }
+    if (!window.ApexCharts) { loadApex().then(() => Dash.draw(d, C)).catch(() => {}); return; }
     const tot = n => Math.round(n).toLocaleString('en-US');
     const donut = (id, series, labels, colors, center) => { const c = new ApexCharts($(id), { chart: { type: 'donut', height: 260, fontFamily: 'Hind Siliguri' }, series: series.map(x => Math.max(0, Math.round(x))), labels, colors, legend: { show: false }, dataLabels: { enabled: true, formatter: v => v.toFixed(1) + '%' }, plotOptions: { pie: { donut: { size: '62%', labels: { show: true, total: { show: true, label: center, formatter: () => tot(sum(series)) } } } } } }); c.render(); Dash.charts.push(c); };
     const bars = (id, g, color) => { const c = new ApexCharts($(id), { chart: { type: 'bar', height: 200, toolbar: { show: false }, fontFamily: 'Hind Siliguri' }, series: [{ name: 'টাকা', data: ['gs', 'ss', 'fd', 'rd'].map(k => Math.round(g[k])) }], xaxis: { categories: ['GS', 'SS', 'FDR', 'DPS'] }, colors: [color], plotOptions: { bar: { borderRadius: 4, columnWidth: '45%' } }, dataLabels: { enabled: false } }); c.render(); Dash.charts.push(c); };

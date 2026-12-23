@@ -19,9 +19,9 @@
 <meta name="apple-mobile-web-app-title" content="আশার আলো">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.min.css?v=3.7.8">
-<script async src="https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.45.1/apexcharts.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">
+<link rel="stylesheet" href="css/app.min.css?v=3.7.9">
+<link rel="preload" href="js/app.min.js?v=3.7.9" as="script">
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
@@ -80,6 +80,20 @@
   </div>
 </div>
 
+<script>
+/* লগইন পেজ সাথে সাথে — কোড লোডের অপেক্ষা ছাড়াই (আগে লগইন না থাকলে) */
+window.Portal = window.Portal || { _stub: 1,
+  tab: function (w) { var a = document.querySelectorAll('.lg-tab'); for (var i = 0; i < a.length; i++) a[i].classList.toggle('on', a[i].getAttribute('data-t') === w); document.getElementById('lgStaff').style.display = w === 'staff' ? '' : 'none'; document.getElementById('lgMember').style.display = w === 'member' ? '' : 'none'; try { localStorage.setItem('gaaLoginTab', w); } catch (e) {} },
+  login: function () { setTimeout(function () { Portal.login(); }, 300); } };
+window.doLogin = window.doLogin || function () { setTimeout(function () { doLogin(); }, 300); };
+window.AppInstall = window.AppInstall || { go: function () { setTimeout(function () { AppInstall.go(); }, 300); } };
+(function () { try {
+  if (localStorage.getItem('gaaBoot') || localStorage.getItem('gaaMember')) return;
+  document.getElementById('loader').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+  if (/member=1/.test(location.search) || localStorage.getItem('gaaLoginTab') === 'member') Portal.tab('member');
+} catch (e) {} })();
+</script>
 <div id="app">
   <div class="header">
     <button class="menu-btn" onclick="toggleSidebar()" title="মেনু">☰</button>
@@ -110,6 +124,6 @@
   </nav>
 </div>
 
-<script defer src="js/app.min.js?v=3.7.8"></script>
+<script defer src="js/app.min.js?v=3.7.9"></script>
 </body>
 </html>
