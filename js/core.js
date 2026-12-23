@@ -980,3 +980,26 @@ const F = { // সাধারণ ফিল্টার স্পেক
 
 // eKisti: "Search ..." বাটন চাপলে নিচের তালিকা দেখায়
 const EK = { show(btn) { const pg = btn.closest('.page'); const box = pg && pg.querySelector('.ek-rl'); if (box) { box.style.display = ''; box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } };
+
+// ─────────────── অ্যাপ ইনস্টল (PWA) ───────────────
+const AppInstall = {
+  ev: null,
+  init() {
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (standalone) return;
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); AppInstall.ev = e; AppInstall.bar(); });
+    window.addEventListener('appinstalled', () => { AppInstall.hide(); toast('✅ অ্যাপ ইনস্টল হয়েছে — হোম স্ক্রিন থেকে খুলুন'); });
+    if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !localStorage.getItem('gaaIosHint')) setTimeout(() => AppInstall.bar(true), 4000);
+  },
+  bar(ios) {
+    if (document.getElementById('inst-bar')) return;
+    const d = document.createElement('div'); d.id = 'inst-bar';
+    d.innerHTML = ios ? `<span>📲 অ্যাপ হিসেবে রাখতে: নিচের <b>Share</b> ⬆️ → <b>Add to Home Screen</b></span><button onclick="localStorage.setItem('gaaIosHint',1);AppInstall.hide()">✕</button>`
+      : `<span>📲 অ্যাপটি ফোনে ইনস্টল করুন — এক চাপে খুলবে</span><button class="ib-go" onclick="AppInstall.go()">ইনস্টল</button><button onclick="AppInstall.hide()">✕</button>`;
+    document.body.appendChild(d);
+  },
+  async go() { if (!AppInstall.ev) return; AppInstall.ev.prompt(); try { await AppInstall.ev.userChoice; } catch (e) {} AppInstall.ev = null; AppInstall.hide(); },
+  hide() { const d = document.getElementById('inst-bar'); d && d.remove(); },
+};
+AppInstall.init();

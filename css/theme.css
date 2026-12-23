@@ -337,3 +337,24 @@ td.t-rc,td.t-rc b{color:#15803d!important;font-weight:600}
 .btn:active{transform:scale(.97)}
 .adv-f>summary{cursor:pointer;color:#2563eb;font-weight:700;margin:6px 0}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}.btn:active{transform:none}}
+/* অ্যাপ ইনস্টল বার */
+#inst-bar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:9000;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#0E3B33,#137A5B);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:14px}
+#inst-bar span{flex:1}
+#inst-bar button{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:10px;padding:7px 10px;font-weight:600}
+#inst-bar .ib-go{background:#D8A01E;color:#1a1a1a}
+@media(min-width:900px){#inst-bar{left:auto;width:420px}}
+/* ফোনে eKisti-র মতো: ফিল্টার ২ কলামে, ছোট-কমপ্যাক্ট ঘর, কম স্ক্রল */
+@media(max-width:600px){
+  .report-filter .fgrid.c2,.report-filter .fgrid.c3,.report-filter .fgrid.c4,.report-filter .filter-grid{grid-template-columns:1fr 1fr!important;gap:8px 10px}
+  .report-filter .form-group textarea{min-height:40px}
+  .form-group{gap:3px}
+  .form-group label{font-size:12.5px;line-height:1.3}
+  .form-group input,.form-group select{padding:7px 9px;min-height:40px}
+  .form-group textarea{padding:7px 9px}
+  .fgrid{gap:9px 10px}
+  .card,.report-filter{padding:12px}
+  .card>.card-title:first-child{margin:-12px -12px 12px;padding:10px 12px}
+  .filter-actions{display:flex;flex-wrap:wrap;gap:8px}
+  .filter-actions .btn:first-child{flex:1 1 100%;min-height:42px;font-size:15px}
+  .page-title{margin-bottom:8px}
+}
