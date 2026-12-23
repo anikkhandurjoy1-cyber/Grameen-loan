@@ -315,3 +315,25 @@ td.t-rc,td.t-rc b{color:#15803d!important;font-weight:600}
 .camf-cam{background:linear-gradient(135deg,#0d9488,#059669)!important}
 .camf-gal{background:linear-gradient(135deg,#6366f1,#8b5cf6)!important}
 .camf.camf-new{border-color:#10b981;border-style:solid}
+
+/* ═══ v3.6.6 রঙিন স্তর — কার্ডভিত্তিক রঙ, পরিষ্কার লেখা ═══ */
+.page>.card,.page .member-form>.card,.page>.report-filter{--ac:#0d9488;--ac-bg:#effaf8;border-top:3px solid var(--ac)}
+.page>.card:nth-of-type(4n+2),.page .member-form>.card:nth-of-type(4n+2){--ac:#6366f1;--ac-bg:#f1f2ff}
+.page>.card:nth-of-type(4n+3),.page .member-form>.card:nth-of-type(4n+3){--ac:#d97706;--ac-bg:#fff7eb}
+.page>.card:nth-of-type(4n+4),.page .member-form>.card:nth-of-type(4n+4){--ac:#db2777;--ac-bg:#fff1f7}
+.page>.report-filter{--ac:#2563eb;--ac-bg:#eff5ff}
+.card-title{color:var(--ac,var(--pine));font-weight:700}
+.card>.card-title:first-child{background:linear-gradient(90deg,var(--ac-bg,#f3f7f6),transparent 85%);margin:-18px -18px 14px;padding:12px 18px;border-radius:var(--radius) var(--radius) 0 0;border-bottom:1px solid var(--line-2)}
+.form-group label{color:#334155;font-weight:600}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--ac,#0d9488);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac,#0d9488) 18%,transparent)}
+.form-group input[readonly]{background:#f6f8fb;color:#0f172a;font-weight:600}
+.form-sep{color:var(--ac,#0d9488);font-weight:700;border-bottom:2px dashed color-mix(in srgb,var(--ac,#0d9488) 35%,transparent)}
+.btn-success{background:linear-gradient(135deg,#059669,#10b981)!important;border:0!important;color:#fff!important}
+.btn-info{background:linear-gradient(135deg,#0284c7,#38bdf8)!important;border:0!important;color:#fff!important}
+.btn-print{background:linear-gradient(135deg,#4f46e5,#7c3aed)!important;border:0!important;color:#fff!important}
+.btn-danger{background:linear-gradient(135deg,#dc2626,#f43f5e)!important;border:0!important;color:#fff!important}
+.btn-warning{background:linear-gradient(135deg,#d97706,#fbbf24)!important;border:0!important;color:#fff!important}
+.btn{transition:transform .08s ease,box-shadow .15s ease}
+.btn:active{transform:scale(.97)}
+.adv-f>summary{cursor:pointer;color:#2563eb;font-weight:700;margin:6px 0}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}.btn:active{transform:none}}
