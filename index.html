@@ -20,7 +20,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.min.css?v=3.7.4">
+<link rel="stylesheet" href="css/app.min.css?v=3.7.5">
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.45.1/apexcharts.min.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -60,6 +60,7 @@
       <h2>গ্রামীন আশার আলো<br>কৃষি সমবায় সমিতি লিঃ</h2>
       <p>নিবন্ধন নংঃ- ২০২৫.১.০১.৭২৪০.০২১৩</p>
     </div>
+    <div class="lg-form">
     <div class="lg-tabs"><button type="button" class="lg-tab on" data-t="staff" onclick="Portal.tab('staff')">👔 কর্মচারী</button><button type="button" class="lg-tab" data-t="member" onclick="Portal.tab('member')">👤 গ্রাহক / সদস্য</button></div>
     <div id="lgMember" style="display:none">
       <div class="field"><label>সদস্য আইডি</label><input type="text" id="mpId" inputmode="numeric" placeholder="যেমন 101001015" autocomplete="off"></div>
@@ -75,6 +76,7 @@
     </div>
     <div class="login-error" id="loginError"></div>
     <button type="button" class="lg-install" onclick="AppInstall.go()">📲 অ্যাপ ইনস্টল করুন</button>
+    </div>
   </div>
 </div>
 
@@ -108,6 +110,6 @@
   </nav>
 </div>
 
-<script defer src="js/app.min.js?v=3.7.4"></script>
+<script defer src="js/app.min.js?v=3.7.5"></script>
 </body>
 </html>

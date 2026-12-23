@@ -1026,7 +1026,7 @@ AppInstall.init();
 // 3D লগইন — মাউস/ফোন হেলালে কার্ড হালকা ঘোরে
 (function () {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const set = (x, y) => { const b = document.querySelector('#loginScreen .login-box'); if (!b || document.getElementById('loginScreen').style.display !== 'flex') return; b.style.setProperty('--ry', (x * 9).toFixed(2) + 'deg'); b.style.setProperty('--rx', (-y * 7).toFixed(2) + 'deg'); };
+  const set = (x, y) => { const b = innerWidth < 768 ? document.querySelector('#loginScreen .lg-form') : document.querySelector('#loginScreen .login-box'); if (b && innerWidth < 768) b.classList.add('tilt'); if (!b || document.getElementById('loginScreen').style.display !== 'flex') return; b.style.setProperty('--ry', (x * (innerWidth < 768 ? 16 : 9)).toFixed(2) + 'deg'); b.style.setProperty('--rx', (-y * (innerWidth < 768 ? 12 : 7)).toFixed(2) + 'deg'); };
   document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') set(e.clientX / innerWidth - .5, e.clientY / innerHeight - .5); }, { passive: true });
   window.addEventListener('deviceorientation', e => { if (e.gamma == null) return; set(Math.max(-1, Math.min(1, e.gamma / 30)) / 2, Math.max(-1, Math.min(1, (e.beta - 40) / 30)) / 2); }, { passive: true });
 })();
