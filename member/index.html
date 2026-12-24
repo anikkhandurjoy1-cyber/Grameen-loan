@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<base href="/">
+<script>window.GAA_MODE = 'member';</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>গ্রাহক — গ্রামীন আশার আলো কৃষি সমবায় সমিতি লিঃ</title>
+<meta name="description" content="গ্রামীন আশার আলো কৃষি সমবায় সমিতি লিঃ (Grameen Ashar Alo) — সদস্যরা সদস্য আইডি দিয়ে নিজের সঞ্চয়, ঋণ, বাকি টাকা ও পরের কিস্তির তারিখ দেখুন। অ্যাপ ইনস্টল করুন।">
+<meta property="og:title" content="গ্রামীন আশার আলো কৃষি সমবায় সমিতি লিঃ">
+<meta property="og:description" content="সদস্য আইডি দিয়ে নিজের সঞ্চয়, ঋণ ও কিস্তির হিসাব দেখুন — অ্যাপ ইনস্টল করুন">
+<meta property="og:image" content="https://grameenasharalo.com/icon-512.png">
+<meta property="og:url" content="https://grameenasharalo.com/">
+<link rel="canonical" href="https://grameenasharalo.com/member/">
+<link rel="icon" href="logo.png">
+<link rel="manifest" href="/member/manifest.webmanifest">
+<meta name="theme-color" content="#0E3B33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="আশার আলো গ্রাহক">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">
+<link rel="stylesheet" href="css/app.min.css?v=3.8.1">
+<link rel="preload" href="js/app.min.js?v=3.8.1" as="script">
+<script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+<div id="loader">
+  <div style="text-align:center">
+    <div style="position:relative;width:100px;height:100px;margin:0 auto 20px;">
+      <div style="position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#e74c3c,#e67e22,#f1c40f,#2ecc71,#3498db,#9b59b6,#e74c3c);animation:spin 1.5s linear infinite;"></div>
+      <div style="position:absolute;inset:4px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+        <img src="logo.png" style="width:92px;height:92px;object-fit:cover;border-radius:50%;" alt="">
+      </div>
+    </div>
+    <h2 style="color:#fff;font-size:18px;margin-bottom:4px;">গ্রামীন আশার আলো</h2>
+    <p style="color:rgba(255,255,255,.7);font-size:12px;">কৃষি সমবায় সমিতি লিঃ</p>
+  </div>
+</div>
+
+<div id="loginScreen" style="display:none;position:fixed;inset:0;background:linear-gradient(135deg,#1a5276 0%,#148f77 100%);align-items:center;justify-content:center;z-index:1000;">
+  <div class="l3d" aria-hidden="true">
+    <div class="l3d-sun"></div><div class="l3d-ray"></div>
+    <div class="l3d-hill h1"></div><div class="l3d-hill h2"></div>
+    <div class="l3d-floor"></div>
+    <i class="l3d-coin c1">৳</i><i class="l3d-coin c2">৳</i><i class="l3d-coin c3">৳</i><i class="l3d-coin c4">৳</i><i class="l3d-coin c5">৳</i>
+    <i class="l3d-leaf f1"></i><i class="l3d-leaf f2"></i><i class="l3d-leaf f3"></i>
+    <i class="l3d-cloud k1"></i><i class="l3d-cloud k2"></i><i class="l3d-cloud k3"></i>
+    <i class="l3d-bird b1"></i><i class="l3d-bird b2"></i><i class="l3d-bird b3"></i>
+    <i class="l3d-star s1"></i><i class="l3d-star s2"></i><i class="l3d-star s3"></i><i class="l3d-star s4"></i><i class="l3d-star s5"></i><i class="l3d-star s6"></i><i class="l3d-star s7"></i><i class="l3d-star s8"></i>
+    <i class="l3d-fly y1"></i><i class="l3d-fly y2"></i><i class="l3d-fly y3"></i><i class="l3d-fly y4"></i><i class="l3d-fly y5"></i><i class="l3d-fly y6"></i>
+    <div class="l3d-grass"></div>
+  </div>
+  <div class="login-box">
+    <div class="logo">
+      <img src="logo.png" style="width:80px;height:80px;border-radius:50%;object-fit:cover;margin-bottom:10px;" alt="">
+      <h2>গ্রামীন আশার আলো<br>কৃষি সমবায় সমিতি লিঃ</h2>
+      <p>নিবন্ধন নংঃ- ২০২৫.১.০১.৭২৪০.০২১৩</p>
+    </div>
+    <div class="lg-form">
+    <div id="lgMember" style="display:none">
+      <div class="lg-who">👤 গ্রাহক / সদস্য লগইন</div>
+      <div class="field"><label>সদস্য আইডি</label><input type="text" id="mpId" inputmode="numeric" placeholder="যেমন 101001015" autocomplete="off"></div>
+      <div class="field"><label>PIN — মোবাইল নম্বরের শেষ ৪ সংখ্যা</label><input type="password" id="mpPin" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"></div>
+      <button class="btn-login" id="mpBtn" onclick="Portal.login()">আমার হিসাব দেখুন →</button>
+      <p class="lg-note">অফিসে দেওয়া মোবাইল নম্বরের শেষ ৪ সংখ্যা দিন। মোবাইল না থাকলে অফিস থেকে ৪ সংখ্যার PIN নিন।</p>
+    </div>
+    <div id="lgStaff">
+      <div class="lg-who">👔 কর্মচারী লগইন</div>
+    <div class="field"><label>ইউজার আইডি</label><input type="text" id="loginUser" placeholder="User ID" autocomplete="username" autocapitalize="none"></div>
+    <div class="field"><label>পাসওয়ার্ড</label><div style="position:relative"><input type="password" id="loginPass" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" style="padding-right:44px"><button type="button" aria-label="পাসওয়ার্ড দেখুন" onclick="var i=document.getElementById('loginPass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;padding:6px;cursor:pointer">👁️</button></div></div>
+    <button class="btn-login" onclick="doLogin()">লগইন করুন →</button>
+    <label class="keep-in"><input type="checkbox" id="loginKeep" checked> Keep me sign in</label>
+    </div>
+    <div class="login-error" id="loginError"></div>
+    <button type="button" class="lg-install" onclick="AppInstall.go()">📲 অ্যাপ ইনস্টল করুন</button>
+    <a class="lg-switch" id="lgToMember" href="/member/">👤 গ্রাহক / সদস্য? নিজের হিসাব দেখতে এখানে চাপুন →</a>
+    </div>
+  </div>
+</div>
+
+<script>
+/* লগইন পেজ সাথে সাথে — কোড লোডের অপেক্ষা ছাড়াই (আগে লগইন না থাকলে) */
+window.Portal = window.Portal || { _stub: 1,
+  tab: function (w) { document.getElementById('lgStaff').style.display = w === 'staff' ? '' : 'none'; document.getElementById('lgMember').style.display = w === 'member' ? '' : 'none'; var l = document.getElementById('lgToMember'); if (l) l.style.display = w === 'member' ? 'none' : ''; },
+  login: function () { setTimeout(function () { Portal.login(); }, 300); } };
+window.doLogin = window.doLogin || function () { setTimeout(function () { doLogin(); }, 300); };
+window.AppInstall = window.AppInstall || { go: function () { setTimeout(function () { AppInstall.go(); }, 300); } };
+if (/member=1/.test(location.search) && window.GAA_MODE !== 'member') location.replace('/member/');
+(function () { try {
+  if (localStorage.getItem('gaaBoot') || localStorage.getItem('gaaMember')) return;
+  document.getElementById('loader').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+  Portal.tab(window.GAA_MODE === 'member' ? 'member' : 'staff');
+} catch (e) {} })();
+</script>
+<div id="app">
+  <div class="header">
+    <button class="menu-btn" onclick="toggleSidebar()" title="মেনু">☰</button>
+    <button class="menu-btn hb-back" onclick="history.back()" title="পূর্বের পেজ" style="padding:4px 6px;">←</button>
+    <div class="logo-area" onclick="App.go('home')" style="cursor:pointer" title="হোম">
+      <img src="logo.png" alt="">
+      <div><div class="org-name">গ্রামীন আশার আলো</div><div class="org-sub">কৃষি সমবায় সমিতি লিঃ</div></div>
+    </div>
+    <div class="hdr-info" onclick="if(innerWidth<768)showBranchModal()"><b id="hdrBranch"></b><span id="hdrDate"></span><span id="hdrUser"></span></div>
+    <button class="user-btn hb-branch" onclick="showBranchModal()" title="Change Branch">🏢</button>
+    <button class="user-btn hb-prof" onclick="App.go('profile')" title="প্রোফাইল">👤</button>
+    <button class="user-btn lang-btn" id="langBtn" onclick="Lang.set(Lang.cur==='en'?'bn':'en')" title="Language">English</button>
+    <button class="user-btn hb-out" onclick="doLogout()" title="লগআউট">⏻</button>
+  </div>
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+  <div class="sidebar closed" id="sidebar">
+    <div class="menu-search"><input id="menuSearch" placeholder="🔍 মেনু খুঁজুন..." oninput="filterMenu(this.value)"></div>
+    <div id="sidebarNav"></div>
+  </div>
+  <div id="noticeBar"></div>
+  <div class="main" id="mainContent"></div>
+  <nav class="bnav" id="bnav">
+    <a onclick="App.go('home')" data-p="home"><i>🏠</i><span>Home</span></a>
+    <a onclick="App.go('dashboard')" data-p="dashboard"><i>📊</i><span>Dashboard</span></a>
+    <a onclick="App.go('profile')" data-p="profile"><i>👤</i><span>Profile</span></a>
+    <a onclick="toggleSidebar()"><i>⚙️</i><span>Settings</span></a>
+    <a onclick="doLogout()"><i>⏻</i><span>Logout</span></a>
+  </nav>
+</div>
+
+<script defer src="js/app.min.js?v=3.8.1"></script>
+</body>
+</html>

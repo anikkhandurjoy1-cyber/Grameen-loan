@@ -552,3 +552,6 @@ td.t-rc,td.t-rc b{color:#15803d!important;font-weight:600}
 
 .mp-more{width:100%;border:0;border-radius:12px;padding:12px;font-weight:700;font-family:inherit;font-size:15px;color:#fff;background:linear-gradient(135deg,#2563eb,#60a5fa);cursor:pointer}
 .mp-head .mp-out+.mp-out{margin-left:6px}
+.lg-who{font-weight:800;font-size:16px;color:#0E3B33;text-align:center;margin:0 0 12px;padding:8px;border-radius:12px;background:linear-gradient(180deg,#eef8f3,#e2f1ea);box-shadow:inset 0 -2px 0 #cfe3da}
+.lg-switch{display:block;text-align:center;margin-top:12px;font-size:13.5px;font-weight:700;color:#137A5B;text-decoration:none}
+.lg-switch:hover{text-decoration:underline}

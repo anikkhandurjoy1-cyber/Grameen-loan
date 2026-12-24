@@ -8,9 +8,8 @@ const Portal = {
   isMember: u => !!(u && u.email && u.email.endsWith(MEMBER_DOMAIN)),
   async hash(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 12); },
   tab(which) {
-    $$('.lg-tab').forEach(b => b.classList.toggle('on', b.dataset.t === which));
-    $('#lgStaff').style.display = which === 'staff' ? '' : 'none'; $('#lgMember').style.display = which === 'member' ? '' : 'none';
-    $('#loginError').style.display = 'none'; try { localStorage.setItem('gaaLoginTab', which); } catch (e) {}
+        $('#lgStaff').style.display = which === 'staff' ? '' : 'none'; $('#lgMember').style.display = which === 'member' ? '' : 'none';
+    $('#loginError').style.display = 'none'; const sw = $('#lgToMember'); if (sw) sw.style.display = which === 'member' ? 'none' : '';
   },
   async login() {
     const err = $('#loginError'); err.style.display = 'none';
@@ -114,5 +113,5 @@ const Portal = {
       Portal.render(w, c.m, c.accs, txs); w.scrollTop = y;
     } catch (e) { btn.disabled = false; btn.textContent = '🧾 আবার চেষ্টা করুন'; }
   },
-  async logout() { try { localStorage.removeItem('gaaMP'); } catch (e) {} try { localStorage.removeItem('gaaMember'); } catch (e) {} try { await auth.signOut(); } catch (e) {} const w = $('#memberPortal'); if (w) w.style.display = 'none'; $('#loginScreen').style.display = 'flex'; Portal.tab('member'); },
+  async logout() { try { localStorage.removeItem('gaaMP'); } catch (e) {} try { localStorage.removeItem('gaaMember'); } catch (e) {} try { await auth.signOut(); } catch (e) {} const w = $('#memberPortal'); if (w) w.style.display = 'none'; $('#loginScreen').style.display = 'flex'; Portal.tab(window.GAA_MODE === 'member' ? 'member' : 'staff'); },
 };

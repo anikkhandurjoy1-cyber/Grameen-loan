@@ -20,8 +20,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media=\'all\'">
-<link rel="stylesheet" href="css/app.min.css?v=3.8.0">
-<link rel="preload" href="js/app.min.js?v=3.8.0" as="script">
+<link rel="stylesheet" href="css/app.min.css?v=3.8.1">
+<link rel="preload" href="js/app.min.js?v=3.8.1" as="script">
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
@@ -61,14 +61,15 @@
       <p>নিবন্ধন নংঃ- ২০২৫.১.০১.৭২৪০.০২১৩</p>
     </div>
     <div class="lg-form">
-    <div class="lg-tabs"><button type="button" class="lg-tab on" data-t="staff" onclick="Portal.tab('staff')">👔 কর্মচারী</button><button type="button" class="lg-tab" data-t="member" onclick="Portal.tab('member')">👤 গ্রাহক / সদস্য</button></div>
     <div id="lgMember" style="display:none">
+      <div class="lg-who">👤 গ্রাহক / সদস্য লগইন</div>
       <div class="field"><label>সদস্য আইডি</label><input type="text" id="mpId" inputmode="numeric" placeholder="যেমন 101001015" autocomplete="off"></div>
       <div class="field"><label>PIN — মোবাইল নম্বরের শেষ ৪ সংখ্যা</label><input type="password" id="mpPin" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"></div>
       <button class="btn-login" id="mpBtn" onclick="Portal.login()">আমার হিসাব দেখুন →</button>
       <p class="lg-note">অফিসে দেওয়া মোবাইল নম্বরের শেষ ৪ সংখ্যা দিন। মোবাইল না থাকলে অফিস থেকে ৪ সংখ্যার PIN নিন।</p>
     </div>
     <div id="lgStaff">
+      <div class="lg-who">👔 কর্মচারী লগইন</div>
     <div class="field"><label>ইউজার আইডি</label><input type="text" id="loginUser" placeholder="User ID" autocomplete="username" autocapitalize="none"></div>
     <div class="field"><label>পাসওয়ার্ড</label><div style="position:relative"><input type="password" id="loginPass" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" style="padding-right:44px"><button type="button" aria-label="পাসওয়ার্ড দেখুন" onclick="var i=document.getElementById('loginPass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;padding:6px;cursor:pointer">👁️</button></div></div>
     <button class="btn-login" onclick="doLogin()">লগইন করুন →</button>
@@ -76,6 +77,7 @@
     </div>
     <div class="login-error" id="loginError"></div>
     <button type="button" class="lg-install" onclick="AppInstall.go()">📲 অ্যাপ ইনস্টল করুন</button>
+    <a class="lg-switch" id="lgToMember" href="/member/">👤 গ্রাহক / সদস্য? নিজের হিসাব দেখতে এখানে চাপুন →</a>
     </div>
   </div>
 </div>
@@ -83,15 +85,16 @@
 <script>
 /* লগইন পেজ সাথে সাথে — কোড লোডের অপেক্ষা ছাড়াই (আগে লগইন না থাকলে) */
 window.Portal = window.Portal || { _stub: 1,
-  tab: function (w) { var a = document.querySelectorAll('.lg-tab'); for (var i = 0; i < a.length; i++) a[i].classList.toggle('on', a[i].getAttribute('data-t') === w); document.getElementById('lgStaff').style.display = w === 'staff' ? '' : 'none'; document.getElementById('lgMember').style.display = w === 'member' ? '' : 'none'; try { localStorage.setItem('gaaLoginTab', w); } catch (e) {} },
+  tab: function (w) { document.getElementById('lgStaff').style.display = w === 'staff' ? '' : 'none'; document.getElementById('lgMember').style.display = w === 'member' ? '' : 'none'; var l = document.getElementById('lgToMember'); if (l) l.style.display = w === 'member' ? 'none' : ''; },
   login: function () { setTimeout(function () { Portal.login(); }, 300); } };
 window.doLogin = window.doLogin || function () { setTimeout(function () { doLogin(); }, 300); };
 window.AppInstall = window.AppInstall || { go: function () { setTimeout(function () { AppInstall.go(); }, 300); } };
+if (/member=1/.test(location.search) && window.GAA_MODE !== 'member') location.replace('/member/');
 (function () { try {
   if (localStorage.getItem('gaaBoot') || localStorage.getItem('gaaMember')) return;
   document.getElementById('loader').style.display = 'none';
   document.getElementById('loginScreen').style.display = 'flex';
-  if (/member=1/.test(location.search) || localStorage.getItem('gaaLoginTab') === 'member') Portal.tab('member');
+  Portal.tab(window.GAA_MODE === 'member' ? 'member' : 'staff');
 } catch (e) {} })();
 </script>
 <div id="app">
@@ -124,6 +127,6 @@ window.AppInstall = window.AppInstall || { go: function () { setTimeout(function
   </nav>
 </div>
 
-<script defer src="js/app.min.js?v=3.8.0"></script>
+<script defer src="js/app.min.js?v=3.8.1"></script>
 </body>
 </html>

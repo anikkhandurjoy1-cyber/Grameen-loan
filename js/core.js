@@ -837,7 +837,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('#loader').style.display = 'none';
     if (u && Portal.isMember(u)) { try { localStorage.removeItem('gaaBoot'); } catch (e) {} Portal.boot(u); return; }
     if (u) { try { await onSignedIn(u, !!bootUid && bootUid === u.uid); } catch (e) { console.error(e); if (!bootUid) toast('লোড সমস্যা: ' + e.message, 'error'); } }
-    else { if (bootUid) { try { localStorage.removeItem('gaaBoot'); } catch (e) {} location.reload(); return; } App.user = null; $('#app').style.display = 'none'; $('#loginScreen').style.display = 'flex'; try { if (/member=1/.test(location.search) || localStorage.getItem('gaaLoginTab') === 'member') Portal.tab('member'); } catch (e) {} }
+    else { if (bootUid) { try { localStorage.removeItem('gaaBoot'); } catch (e) {} location.reload(); return; } App.user = null; $('#app').style.display = 'none'; $('#loginScreen').style.display = 'flex'; try { Portal.tab(window.GAA_MODE === 'member' ? 'member' : 'staff'); } catch (e) {} }
   });
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && $('#loginScreen').style.display === 'flex') ($('#lgMember') && $('#lgMember').style.display !== 'none' ? Portal.login() : doLogin()); });

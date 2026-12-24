@@ -1,0 +1,27 @@
+{
+  "name": "গ্রামীন আশার আলো — গ্রাহক",
+  "short_name": "আশার আলো গ্রাহক",
+  "description": "সদস্যরা নিজের সঞ্চয়, ঋণ, বাকি টাকা ও পরের কিস্তি দেখুন",
+  "start_url": "/member/",
+  "scope": "/member/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EDF2F0",
+  "theme_color": "#0E3B33",
+  "lang": "bn",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "id": "/member/"
+}
